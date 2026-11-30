@@ -1,0 +1,10 @@
+#!/bin/sh
+# CLAUDE_CODE_SHELL_PREFIX target for sandboxed Claude Code sessions (rsi.llm.claude_cli).
+# Claude Code calls the prefix with the whole shell command as ONE argument. We run it in an additional, nested
+# Landlock domain, so the agent's commands cannot ptrace or read /proc/<pid>/{mem,environ} of the CLI process
+# (which holds the credential). Without Landlock (e.g. under bwrap on an older kernel) this is a plain exec.
+here=$(dirname "$0")
+if [ "$#" -eq 1 ]; then
+  exec "${RSI_SANDBOX_PYTHON:-python3}" "$here/sandbox_launch.py" --nest -- bash -c "$1"
+fi
+exec "${RSI_SANDBOX_PYTHON:-python3}" "$here/sandbox_launch.py" --nest -- "$@"

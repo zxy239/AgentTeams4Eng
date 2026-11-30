@@ -1,0 +1,25 @@
+{
+ "source": "human GPR4Net (M-Twin4US/GPR4Net @233501a, model_tunnel/train_d1b1.py unchanged), Tun-800, rebuilt local data, seed 0, 300 epochs on an A100 MIG 1g.10gb slice; one seed only",
+ "seed0": {
+  "best_epoch": 298,
+  "val_ssim": 0.9140452912875584,
+  "val_mse": 0.0010134739402149404,
+  "test_ssim": 0.9061727523803711,
+  "test_mse": 0.001146305152880294
+ },
+ "paper_released_checkpoint": {
+  "val_ssim": 0.91498,
+  "test_ssim": 0.90679,
+  "test_mse": 0.0011023
+ },
+ "train_minutes_per_seed": 118.5,
+ "inference_forward_ms_per_case_mig": {
+  "pass_means": [
+   5.02,
+   6.99,
+   7.0
+  ],
+  "reference": 7.0
+ },
+ "comparison_rule": "beat human = test SSIM above the human (seed 0 re-run; the paper's 0.9068 also listed), MSE reported"
+}

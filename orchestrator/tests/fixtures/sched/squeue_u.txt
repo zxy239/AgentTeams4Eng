@@ -1,0 +1,4 @@
+1151845|cost_dowser|RUNNING|gres/gpu:ampere:1|1|gpu12|2026-11-01T02:43:08|gpu
+1151900|rsi-smoke-0123456789ab|PENDING|gres/gpu:1|1||N/A|gpu
+1151901|rsi-smoke-aaaaaaaaaaaa|PENDING|gres/gpu:ampere:1|1||N/A|gpu
+1151902|it_cpu|RUNNING|N/A|1|cpu7|2026-11-01T02:50:00|cpu

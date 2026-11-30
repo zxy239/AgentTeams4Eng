@@ -1,0 +1,6 @@
+1148326|it_t10srch|COMPLETED|0:0|2026-10-29T02:21:38|2026-10-29T02:54:12|1954|cpu7|billing=14,cpu=4,mem=48G,node=1|cpu
+1148349|it_t10m_pu3_buf_u|CANCELLED by 5174|0:0|2026-10-29T02:55:30|2026-10-29T03:53:04|3454|gpu11|billing=14,cpu=4,gres/gpu:1g.10gb=1,gres/gpu=1,mem=28G,node=1|gpu
+1148356|it_deck2|FAILED|1:0|2026-10-29T03:03:09|2026-10-29T03:03:13|4|cpu7|billing=3,cpu=2,mem=8G,node=1|cpu
+1151845|cost_dowser|RUNNING|0:0|2026-11-01T02:43:08|Unknown|750|gpu12|billing=14,cpu=4,gres/gpu:ampere=1,gres/gpu=1,mem=28G,node=1|gpu
+1150001|some_timeout|TIMEOUT|0:15|2026-10-30T01:00:00|2026-10-30T03:00:05|7205|gpu10|billing=14,cpu=4,gres/gpu:ampere=1,gres/gpu=1,mem=28G,node=1|gpu
+1150002|oom|OUT_OF_MEMORY|0:125|2026-10-30T01:00:00|2026-10-30T01:10:00|600|gpu4|billing=14,cpu=4,gres/gpu:turing=1,gres/gpu=1,mem=28G,node=1|gpu

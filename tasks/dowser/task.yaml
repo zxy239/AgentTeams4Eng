@@ -1,0 +1,147 @@
+# DOWSER task package: 1-shot water-seepage segmentation. Splits: data_view/splits/*.txt (make_splits.py).
+# Data: dataset/seepage/ at the repository root (see README.md). Visible to agents: data_view/ and the seed program
+# only. Hidden: eval/, every other file of this package, the train and val labels.
+name: dowser
+brief: |
+  Task: binary semantic segmentation of water seepage (leakage) in photographs of shield-tunnel segment linings.
+  Every pixel is seepage (foreground) or not (background). Images are 1200x1600 to 4000x3000 photographs taken in
+  tunnels (dataset of Xue et al., 2020, TUST 104, 103524, re-annotated by the DOWSER authors).
+
+  Setting: 1-shot. Exactly ONE labelled image is available: support/H4_38.jpg with support/train1.json (COCO
+  polygons, 5 categories: 1 seepage, 2 joint, 3 bracket, 4 pipe, 5 cable; categories 2-5 are background for the
+  task, but they may be used as extra supervision). Everything else is unlabelled. The method is built from the
+  support image (and, if useful, the unlabelled training images) and then predicts masks for new images.
+
+  Data view ($RSI_DATA_VIEW):
+    support/      H4_38.jpg + train1.json (the only labels)
+    unlabelled/   the 570 unlabelled training images (may be used for training, e.g. self-training or clustering)
+    val/          194 validation images (prediction only; labels hidden): candidates are selected and reported on
+                  them, as in the DOWSER paper
+    splits/       support.txt, unlabelled.txt, val.txt
+    weights/      dinov3-official (DINOv3 code, torch.hub local repo) and dinov3_vitl16_pretrain.pth (ViT-L/16
+                  pretrained weights); read-only. No network access in jobs.
+
+  Metric: per image at native resolution IoU_fg = TP/(TP+FP+FN) for seepage, IoU_bg likewise for background,
+  mIoU = (IoU_fg + IoU_bg)/2 (an image whose prediction and ground truth are both empty gets IoU_fg = 0), averaged
+  over the images of a split, in percent. Candidates are selected and reported on val/miou over all 194 val images.
+  Inference cost = end-to-end wall time per val image of the predict entry on one V100-SXM2 32GB, including model
+  loading and post-processing.
+
+  Original paper (facts for comparison; the reference numbers are on the same 194 val images, same metric):
+    Ye, Wang, Zhu, Zhang, Li, Ninic. "DOWSER: A DINO-based One-shot Water Seepage Recognition network for TBM
+    tunnel inspection." Tunnelling and Underground Space Technology 177 (2026) 107957.
+    Table 4 (val, 194 images; IoU_fg / IoU_bg / mIoU):
+      fully supervised, 571 labelled train images: Mask2Former (Swin-L) 85.19 / 97.81 / 91.50;
+        DeepLabV3+ (Swin-L) 84.37 / 97.72 / 91.05; SegFormer (Swin-L) 83.80 / 97.66 / 90.73
+      1-shot (support H4_38): Mask2Former (Swin-L) 41.46 / 90.22 / 65.84; DeepLabV3+ (Swin-L) 27.85 / 73.91 / 50.88;
+        SegFormer (Swin-L) 45.46 / 88.40 / 66.93; PANet (DINOv3) 41.15 / 87.38 / 64.27;
+        SegGPT (DINOv3) 51.63 / 92.87 / 72.25; INSID3 (DINOv3, CVPR'26) 60.35 / 94.07 / 77.21;
+        DOWSER 76.43 / 96.41 / 86.42 (its full pipeline, which includes a post-processing step)
+    The human reference is the DOWSER pipeline without its post-processing step: val IoU_fg / mIoU 73.44 / 84.67.
+      Its inference cost, measured with the same job shape on the V100 (end to end, backbone preloaded): 2.63 s per
+      val image mean, 2.41 s median.
+  Goal: maximise mIoU. Exploration may use up to 5x the human per-image cost; the final method must not be slower
+  per image than the human reference.
+# Selection on the reported split, as in the DOWSER paper (it selects and reports on val).
+metric: {name: miou, higher_is_better: true, reported_split: val, selection_split: val,
+         curve_comparable: false}   # learning curves are the program's own support-image estimate, not evaluator scores
+data_view:
+  - {src: data_view/splits, dest: splits}
+  - {src: data_view/support, dest: support}
+  - {src: data_view/unlabelled, dest: unlabelled}
+  - {src: ../../dataset/seepage/val, dest: val}
+  - {src: ../../weights/dinov3-official, dest: weights/dinov3-official}
+  - {src: ../../weights/dinov3_vitl16_pretrain.pth, dest: weights/dinov3_vitl16_pretrain.pth}
+hidden_paths:
+  # labels of the training images and of val, and the other few-shot support sets
+  - ../../dataset/seepage/annotations
+  - ../../dataset/seepage/removed      # duplicates of train / val images
+  # run configs (goals and notes on earlier runs) and the repository history: never shown to agents
+  - ../../configs
+  - ../../.git
+eval_dir: eval
+human_reference:
+  # DOWSER without DenseCRF (TTA fusion alpha 0.6): the CPU-bound CRF dominates the full pipeline's time and depends
+  # on the host CPU, so both accuracy and cost refer to the no-CRF pipeline. Accuracy: paper Table 7
+  # (iou_bg = 2*miou - iou_fg). Cost: V100-SXM2-32GB, 1-GPU job. Full pipeline with CRF: 86.42 mIoU (paper).
+  miou: 84.67
+  iou_fg: 73.44
+  iou_bg: 95.90
+  infer_s_per_img: {mean: 2.63, median: 2.41}
+budget: {job_time_cap_min: 120, api_usd_cap: 0.0, default_job_reserve_h: 0.5}   # no GPU-h total (the manager ends stages); a run config's budget overrides
+inference: {cap_explore: 5, cap_final: 1}
+# steps = progress scale of the learning curve (seed_prior: MLP epochs). Times from the smoke job (README.md).
+# One fidelity: a low fidelity that trains exactly as full and only predicts fewer images adds a re-training and a
+# lag before a result counts.
+fidelity:
+  full: {steps: 150, time_limit_min: 45, gpu_h_est: 0.3}
+default_fidelity: full
+calibration: {sigma: 1.0}   # mIoU points on val. The seed programs are deterministic, so seed repeats give no spread;
+                            # 1 point is a conservative effect size (the manager re-estimates sigma).
+seeds: [0, 1, 2, 3, 4, 5]
+# The paper's runs are no-prior. seed_prior/ (the DOWSER method as a seed program) is used when the run config sets
+# with_prior: true.
+seed_program: seed_noprior
+seed_program_prior: seed_prior
+contract: |
+  Hardware and software: one GPU per job (A100, H100, V100 or smaller), Python 3.11 or later, torch 2.1 or later.
+  Use only APIs available in torch 2.1, no compiled extensions, no packages beyond those installed (torch,
+  torchvision, numpy, scipy, scikit-learn, scikit-image, pillow, pyyaml, pycocotools, opencv, timm, einops). A V100
+  has no bfloat16: use float16 autocast, or choose the dtype with torch.cuda.is_bf16_supported().
+  python main.py --seed SEED --fidelity full [--dry-run]
+    Builds / trains the method from the data view ($RSI_DATA_VIEW, see the brief) and writes one binary mask per
+    image: $RSI_OUTPUTS/pred/val/<image id>.png for the 194 images of splits/val.txt. <image id> is the file name
+    without .jpg. A mask is a single-channel uint8 PNG at the image's native resolution (width x height of the
+    JPEG), 0 = background and 1 or 255 = seepage. A missing, unreadable or wrong-size mask counts as all background.
+    A mask that is a hard or symbolic link rather than a regular file of its own also counts as all background.
+    Learning curve: append {"step": int, "split": "val", "metric": "miou", "value": float} lines to
+    $RSI_OUTPUTS/metrics.jsonl (step in 0..150, value = the method's own estimate in mIoU points, e.g. on the support
+    image; used for early stopping only). Stop cleanly (exit 0 within seconds, keeping the masks already written)
+    when $RSI_OUTPUTS/STOP appears. --dry-run: a fast path (a few minutes at most) that exercises every stage on a
+    few images. Scores are computed from the masks by the task's evaluator after the program exits; any score the
+    program reports itself is ignored. The trained model must be saved under $RSI_OUTPUTS/model/.
+  python main.py --predict-only
+    Predict entry, timed end to end by the cost meter on the reference V100: loads the trained model from
+    $RSI_TRAIN_OUTPUTS/model/ and writes $RSI_OUTPUTS/pred/val/<image id>.png for all 194 val images.
+commands:
+  train: python main.py --seed {seed} --fidelity {fidelity}
+  dryrun: python main.py --seed {seed} --fidelity {fidelity} --dry-run
+  smoke: python main.py --seed 0 --fidelity full --dry-run
+  predict: python main.py --predict-only
+evaluator:      # trusted scorer: phase 2 of every train/dry-run job, outside the candidate sandbox
+  command: >-
+    python -I {task_dir}/eval/evaluate.py --task-dir {task_dir}
+    --ann-dir {task_dir}/../../dataset/seepage/annotations --splits-dir "$RSI_DATA_VIEW/splits"
+    --outputs {outputs} --out {result} --fidelity {fidelity} --purpose {purpose}
+  predictions: []   # masks live in pred/<split>/ (directories); evaluate.py opens each one itself with O_NOFOLLOW
+cost_meter:     # trusted timing harness for commands.predict; reference hardware: a V100 (see reference_device)
+  command: >-
+    python -I {task_dir}/eval/cost_meter.py --task-dir {task_dir}
+    --pred-dir "$RSI_PREDICT_OUT/pred/val" --out {outputs}/cost.json --repeats 1 --warmup 0
+    --prewarm "$RSI_DATA_VIEW/weights/dinov3_vitl16_pretrain.pth"
+  # The human reference is measured with the same job shape on the V100, so every cost is a direct measurement on
+  # the reference device; a cost measured elsewhere or converted is stale and measured again.
+  gpu: v100
+  cpus: 4
+  mem_gb: 28
+  time_limit_min: 60    # one pass over 194 images: the explore cap (5 x 2.63 s) is 43 min. Must not exceed
+                        # budget.job_time_cap_min.
+  gpu_h_est: 0.5
+  reference_device: "V100-SXM2-32GB"
+resources: {gpu: any, cpus: 4, mem_gb: 28}
+dryrun: {time_limit_min: 15, gpu_h_est: 0.1}
+sandbox: {network: false}
+data_rules: >-
+  Use only the files in the data view. Only the support image (support/H4_38.jpg, labels support/train1.json) is
+  labelled. The unlabelled/ images may be used for training without labels. The val/ images may be used
+  ONLY for prediction (writing their masks), never for training, fitting, clustering, statistics, threshold or
+  hyper-parameter choice inside the program, or pseudo-labelling, not even unlabelled and not even at test time across images (each
+  image is predicted on its own). On the image being predicted, fixed-parameter operations are allowed
+  (test-time augmentation, filtering, refinement guided by its pixels, morphology); fitting anything to that image's content to re-decide its output
+  (clustering, prototypes or thresholds estimated from it or from its own prediction, test-time training) is not. Do not look for or use any other annotation of this dataset, the original
+  paper's code or text beyond the facts in the brief, or other copies of these images. No network access.
+
+# Shown to the engineer with the contract (infrastructure facts, not method advice).
+runtime_notes: >-
+  Runtime: training and prediction jobs may run on different GPU types and software versions. Use only APIs that
+  exist in torch 2.1, e.g. torch.cuda.amp.GradScaler / torch.cuda.amp.autocast rather than torch.amp.GradScaler.

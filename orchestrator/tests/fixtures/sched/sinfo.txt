@@ -1,0 +1,9 @@
+gpu2|drain|gpu:pascal:4|gpu:pascal:0(IDX:N/A)|0/0/16/16|0|128728|gpu
+gpu5|mix|gpu:turing:8|gpu:turing:2(IDX:1-2)|8/24/0/32|45056|257500|gpu
+gpu6|alloc|gpu:turing:8|gpu:turing:8(IDX:0-7)|32/0/0/32|192512|257500|gpu
+gpu8|mix|gpu:AA_A6000_0:2,gpu:PR_A6000:1|gpu:AA_A6000_0:0(IDX:N/A),gpu:PR_A6000:1(IDX:3)|8/24/0/32|57344|289500|gpu
+gpu10|mix|gpu:ampere:6(S:0-1),gpu:1g.10gb:28(S:0-1)|gpu:ampere:3(IDX:0,2,5),gpu:1g.10gb:3(IDX:6-7,11)|30/34/0/64|188416|1159500|gpu
+gpu11|mix|gpu:ampere:6(S:0-1),gpu:1g.10gb:28(S:0-1)|gpu:ampere:3(IDX:0,2,5),gpu:1g.10gb:1(IDX:6)|62/2/0/64|137216|1159500|gpu
+gpu12|mix|gpu:ampere:4(S:0-1),gpu:1g.10gb:42(S:0-1)|gpu:ampere:4(IDX:0-3),gpu:1g.10gb:2(IDX:4-5)|28/36/0/64|143360|1159500|gpu
+gpu13|mix|gpu:hopper:4|gpu:hopper:2(IDX:0-1)|16/240/0/256|114688|2320000|gpu
+gpu14|down*|gpu:hopper:4|gpu:hopper:0(IDX:N/A)|0/0/64/64|0|2320000|gpu

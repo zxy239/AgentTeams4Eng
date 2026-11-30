@@ -1,0 +1,70 @@
+# Policy of the plain-manager variant of the RSI arm ("ours", run config `policy_variant: plain`): the Loop C ablation
+# (arm A0). Loop C's PACER manager is replaced by a plain LLM manager (framework/plain/prompts/manager.md) that sees the
+# results and the actions available, without management methods: no stages per family, potentials, option values,
+# sigma-based gate checks, curve pacing, early stopping, extra seeds, audit lotteries, knowledge cards or self-
+# modification (no `pacer`, `early_stop`, `promote` or `phase_switch` section). Loop A (tuning) and Loop B (researcher,
+# prechecker, engineer, reviewer rounds, auditor and repairs, analyst cards, strategist memory) are as in
+# framework/policy.yaml; the sections below are copied from it unchanged unless marked.
+version: ours-v1-plain
+
+# Loop B's move ladder (stages), as in framework/policy.yaml. When a stage ends is the manager's call.
+phases:
+  - name: architecture
+    max_fidelity: full
+    moves: >-
+      architecture and new solution routes only: modules, losses, training paradigms, backbones, in-network fusion
+      (dual-stream, multi-branch, feature fusion trained end to end). No thresholds tuning, test-time augmentation or
+      other post-processing, no ensembles of separately trained models.
+  - name: inference
+    max_fidelity: full
+    boosters_allowed: true
+    moves: >-
+      single-model inference-time methods on top of the best architectures: decision-threshold mechanisms (their values are tuned by Loop A), test-time
+      augmentation and post-processing of the predictions. Architecture changes are still allowed. No ensembles of
+      separately trained models.
+  - name: ensemble
+    max_fidelity: full
+    boosters_allowed: true
+    final: true              # the final cost cap applies before training, and contenders are measured as they finish
+    moves: >-
+      final stage: combine and confirm what the search has already found, as far as the finalists' measured cost
+      leaves room under the final inference-cost cap: ensembles or fusion of models already trained and scored,
+      distilling such a combination or a booster that paid into one model, re-applying the boosters that paid to the
+      best raw model, and confirming the finalists with more seeds. No new trained methods, unless the error analysis of
+      the finalists shows an error that no tested method addresses (name it and the evidence); an untested training-free
+      booster may get one test on the finalists within the cap.
+
+allocate:                    # manager-planned supply, as in framework/policy.yaml (rsi/evolve/slots/allocate.py)
+  managed: true
+  min_open_families: 4
+
+plain_manager:               # (variant) its presence makes the plain manager run instead of PACER
+  call_every: 2              # newly finished candidates between manager calls (= pacer.gate_every of policy.yaml);
+                             # it is also called when nothing is planned and when a stage is entered
+
+default_seeds: 1             # seeds of each new candidate (= promote.default_seeds of policy.yaml; no extra seeds)
+
+loop_a:
+  trials_per_composition: 4
+  idle_fill_trials: 1
+  random_every: 4
+
+buffer:
+  ready_target: 3
+  max_proposals_per_call: 4
+
+selection:
+  initial_frac: 0.15
+  min_items: 40
+  low_frac: 0.33
+
+memory:
+  review_every: 20
+
+context:
+  token_budget: {researcher: 40000, engineer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
+  # (variant) manager: 0 — the plain manager gets the run's memory (notebook, rules, family summaries, experiment tree,
+  # raw-data pointers) without experiment cards; the other roles as in policy.yaml
+  k_cards: {default: 12, engineer: 4, analyst: 4, manager: 0}
+
+inference_cost_cap: {explore: 5.0, final: 1.0}

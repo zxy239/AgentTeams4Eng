@@ -1,0 +1,12 @@
+# Plain parametric PINN baseline: every knob main.py reads is here.
+base_seed: 0                 # effective seed = base_seed + --seed
+width: 64
+depth: 4
+n_params: 64                 # parameter sets per step (uniform in the training range, t/R_m <= 0.15 by rejection)
+n_theta: 64                  # angles per parameter set (uniform random in [0, 2 pi))
+adam_steps: 30000
+lr: 1.0e-3
+lr_final_factor: 0.05        # exponential decay to lr * this at the last step
+minutes: {v100: 31, mig: 63, other: 41}   # training-time cap by GPU (the task's limits 34 / 68 / 44, minus a margin)
+log_every: 200
+dry_run: {steps: 40, n_params: 8, n_theta: 16, minutes: 2}

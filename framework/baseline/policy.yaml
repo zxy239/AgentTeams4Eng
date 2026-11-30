@@ -1,0 +1,19 @@
+# Baseline arm: basic LLM-only RSI. Same orchestrator shell (scheduler, accounting, supervision, evaluator, budget),
+# but no OR decision slots, no initial rule base, no management knowledge and no structured memory.
+# The baseline agent decides what to run, what to stop and when to change direction by its own judgement,
+# and keeps a single free-form notes file (generic self-reflection).
+version: baseline-v0
+driver: llm_only
+
+buffer:
+  ready_target: 3            # same GPU-filling mechanics as ours (infrastructure, not strategy)
+  max_proposals_per_call: 4
+
+notes:
+  token_cap: 6000            # oldest-first truncation
+  reflect_every_rounds: 1
+
+context:
+  token_budget: {baseline_agent: 40000, engineer: 30000, reviewer: 12000}
+
+inference_cost_cap: {explore: 5.0, final: 1.0}

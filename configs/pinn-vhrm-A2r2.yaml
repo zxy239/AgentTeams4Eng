@@ -1,0 +1,46 @@
+# Lining PINN (VHRM), Proposed.
+# Site settings are not part of this file: add a `backends` entry for your cluster (e.g. `cluster: {kind: slurm,
+# max_gpus: 4, gpu_partition: ..., any_gres: [...]}`, see orchestrator/rsi/sched/slurm_cluster.py), an A100-equivalent
+# factor for every GPU type it uses, and the accounts of `llm` (orchestrator/rsi/llm/claude_cli.py). Relative paths
+# are resolved against the repository root.
+run_id: pinn-vhrm-A2r2
+arm: ours
+task_path: tasks/pinn_vhrm
+poll_s: 60
+snapshot_every: 200
+with_prior: false
+llm:
+  primary:
+    mode: subscription
+    model: claude-sonnet-5-5
+    effort: medium
+  roles:
+    researcher:
+      model: claude-opus-5-5
+      effort: high
+    manager:
+      model: claude-opus-5-5
+      effort: high
+    strategist:
+      model: claude-opus-5-5
+      effort: high
+    analyst:
+      model: claude-opus-5-5
+      effort: medium
+    engineer:
+      model: claude-sonnet-5-5
+      effort: medium
+    reviewer:
+      model: claude-opus-5-5
+      effort: high
+    auditor:
+      model: claude-opus-5-5
+      effort: high
+    tuner:
+      model: claude-sonnet-5-5
+      effort: low
+    prechecker:
+      model: claude-haiku-5-5
+      effort: medium
+a100eq_factors:
+  a100: 1.0

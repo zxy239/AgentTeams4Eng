@@ -1,0 +1,128 @@
+# GPR Tun-800 task package: fast surrogate of gprMax forward simulation (GPR4Net paper, Zhu, Ye, Wu, Giannakis,
+# Sheil, Ninić 2026; code github.com/M-Twin4US/GPR4Net @233501a). Data built from the Tun-800 files
+# (dataset/gpr_tun800 at the repository root, eval/build_view.py; the released checkpoint gives test SSIM 0.9068 /
+# MSE 1.103e-3 on them, the paper 0.9068 / 1.102e-3).
+# Nothing an agent sees (brief, contract, runtime_notes, data_rules, seed program, data_view) carries the human
+# expert's architecture, input encoding, loss, recipe, scores or training time (as the PINN case). human_reference
+# stays empty; the human numbers live in eval/human_reference.json (hidden).
+# The framework sees val only (selection and reported split); the paper's test split is scored once, post hoc,
+# for the final pick (eval/score_test.py). Programs train on ALL train cases and may read the val targets to pick
+# their own checkpoint (no held-out train slice: the training set is small).
+name: gpr_tun800
+brief: |
+  Task: build a fast neural surrogate of a ground-penetrating-radar (GPR) forward simulation. Given the
+  electromagnetic property maps of a tunnel-lining cross-section, predict the GPR B-scan (radargram) that the
+  finite-difference time-domain (FDTD) solver gprMax would produce for it.
+
+  Scenario (dataset Tun-800, 2048 simulated cases): a 2D tunnel-lining section of 2.0 m (horizontal) x 1.4 m
+  (depth), FDTD cells of 4 mm, gprMax 2D TMz. Three material zones from the top: free space, a grouting/concrete
+  lining, and host rock at the base. The rock-grouting interface is a smooth random curve (heights 0.55-0.75 m). One
+  irregular void (closed spline around a nominal radius of 24-80 mm, centre x 0.20-1.80 m, depth 0.90-1.10 m) sits in
+  the grouting; it is either dry (air: eps_r = 1, sigma = 0) or water-saturated (eps_r = 80, sigma = 5e-4 S/m).
+  Grouting eps_r 5-10, sigma 1e-3-1e-2 S/m; rock eps_r 3-8, sigma 0-1e-3 S/m. Half the cases are dry, half saturated.
+  Survey: 800 MHz Ricker source (Hertzian dipole) and receiver 16 mm apart at the free-space / grouting interface,
+  moved in 20 mm steps across the 2.0 m span: 95 traces (A-scans) per B-scan, 20 ns time window, 2121 time steps.
+
+  Input of one case: geometry/<sid>.npy, float32 (2, 256, 256): channel 0 the relative permittivity eps_r,
+  channel 1 the conductivity sigma in S/m, on a 256 x 256 grid (bilinear resampling of the FDTD cells below the
+  antenna level; row 0 = the survey surface, rows go down in depth, columns = the horizontal position).
+  Target of one case: bscan/<sid>.npy, float32 (256, 256) in [0, 1]: the receiver's E_z after removing the first
+  3.5 ns (direct wave), normalised per B-scan as A = (E / max|E| + 1) / 2 and resampled to 256 x 256 (bilinear,
+  rows = time from 3.5 ns to 20 ns, columns = the 95 traces).
+  Data: train 1638 cases and val 205 cases with input and target, test 205 cases with input only (the test targets
+  are held by the task owner). The split is fixed (data_view/splits.json). Train on all train cases (hold none
+  out); the val targets are there to pick the best checkpoint of a run (see the data rules).
+
+  Metric: SSIM between predicted and target B-scans (11 x 11 uniform window, zero padding, K1 = 0.01, K2 = 0.03,
+  data range 1), averaged over batches of 32 cases in the splits.json order, on val: val/ssim, higher is better.
+  val/mse (mean squared error, same batching) is also reported. Goal: maximise val/ssim.
+  Files to write to $RSI_OUTPUTS/pred/: val.npy and test.npy, float32 arrays of shape (205, 256, 256), rows in the
+  splits.json order of that split, and run_info_seed{k}.json (k = the job's seed): GPU model, training minutes,
+  epochs, number of model parameters.
+  Inference cost = GPU time of one forward pass at batch size 1 per case (the trained model's TorchScript export
+  model/forward.pt, raw input on the GPU, after warm-up, CUDA-synchronised), mean over the val cases (median of 3 such passes), on the job's
+  GPU. The export must reproduce the scored val predictions (absolute difference at most 1e-2, mean at most 1e-3),
+  and everything from the raw
+  input (eps_r, sigma) to the B-scan must be inside it. Fast prediction is part of the goal: the final method must
+  not exceed 7.0 ms per case on this hardware; training time is not limited beyond the job time limit.
+metric: {name: ssim, higher_is_better: true, reported_split: val, selection_split: val, curve_comparable: false}
+data_view:
+  - {src: data_view/splits.json, dest: splits.json}
+  - {src: data_view/train, dest: train}
+  - {src: data_view/val, dest: val}
+  - {src: data_view/test, dest: test}
+hidden_paths:
+  # the targets of every split and the raw simulations
+  - ../../dataset
+  # run configs (goals and notes on earlier runs) and the repository history: never shown to agents
+  - ../../configs
+  - ../../.git
+eval_dir: eval
+human_reference: {}
+budget: {job_time_cap_min: 360, api_usd_cap: 0.0, default_job_reserve_h: 0.25}
+# Inference time is the constraint: final <= 1x the human GPR4Net's per-case forward time (the paper's protocol:
+# forward only, batch 1) measured by this cost meter on the reference device; explore <= 5x. Training time is free
+# (job limit only). Human GPR4Net (released Tun-800 checkpoint, TorchScript), three cost-meter jobs: pass means 5.02 /
+# 6.99 / 7.00 ms per case -> reference = their median 7.0 ms.
+inference: {reference_s_per_img: 0.0070, cap_explore: 5, cap_final: 1}
+fidelity:
+  full: {steps: 100, time_limit_min: 360, gpu_h_est: 0.5}   # steps: nominal curve length for the framework only; job limit 6 h (training time free)
+default_fidelity: full
+calibration: {sigma: 0.002}   # val SSIM units (prior guess)
+seeds: [0, 1, 2, 3, 4, 5]
+seed_program: seed_noprior
+contract: |
+  Hardware and software: every job runs on one NVIDIA A100 MIG 1g.10gb slice (10 GB, about 1/7 of an A100's
+  compute), Python 3.12, torch 2.11, CUDA. Installed packages: torch, numpy, scipy, pandas, pyyaml,
+  scikit-learn, matplotlib; no network, no compiled extensions.
+  python main.py --seed SEED --fidelity full [--dry-run]
+    Trains one model for this seed on the train cases (training time is not limited beyond the job time
+    limit of 6 h; inference time is: see the brief), reads the data view at
+    $RSI_DATA_VIEW, and writes pred/val.npy, pred/test.npy and pred/run_info_seed{SEED}.json to $RSI_OUTPUTS.
+    Saves the trained model under $RSI_OUTPUTS/model/, including model/forward.pt: a TorchScript module
+    (torch.jit.trace or torch.jit.script, saved with .save) mapping a float32 CUDA tensor (B, 2, 256, 256) of raw
+    [eps_r, sigma] to the B-scans (B, 256, 256), the timed model. Learning curve (optional): append {"step": int, "split":
+    "train", "metric": "loss", "value": float} lines to $RSI_OUTPUTS/metrics.jsonl (not scored). Stop cleanly
+    (exit 0 within seconds, after writing predictions of the best model so far) when $RSI_OUTPUTS/STOP appears.
+    --dry-run: a fast path (a few minutes at most) that exercises training and writes both prediction files.
+    Scores are computed from the prediction files by the task's evaluator after the program exits; any score the
+    program reports itself is ignored.
+  python main.py --predict-only
+    Predict entry, run once by the cost meter before it times model/forward.pt: loads the trained model from
+    $RSI_TRAIN_OUTPUTS/model/ and writes pred/val.npy and pred/test.npy to $RSI_OUTPUTS.
+commands:
+  train: python main.py --seed {seed} --fidelity {fidelity}
+  dryrun: python main.py --seed {seed} --fidelity {fidelity} --dry-run
+  smoke: python main.py --seed 0 --fidelity full --dry-run
+  predict: python main.py --predict-only
+evaluator:      # trusted scorer: phase 2 of every train/dry-run job, outside the candidate sandbox
+  command: >-
+    python -I {task_dir}/eval/evaluate.py --task-dir {task_dir}
+    --outputs {outputs} --out {result} --fidelity {fidelity} --purpose {purpose}
+  predictions: []   # evaluate.py opens pred/ and both files itself with O_NOFOLLOW
+cost_meter:
+  command: >-
+    python -I {task_dir}/eval/cost_meter.py --task-dir {task_dir}
+    --pred-dir "$RSI_PREDICT_OUT/pred" --out {outputs}/cost.json --repeats 1 --warmup 0
+  gpu: any
+  cpus: 4
+  mem_gb: 16
+  time_limit_min: 15
+  gpu_h_est: 0.04
+  reference_device: "NVIDIA A100 80GB PCIe MIG 1g.10gb"
+resources: {gpu: any, cpus: 4, mem_gb: 16}
+dryrun: {time_limit_min: 15, gpu_h_est: 0.03}
+sandbox: {network: false}
+data_rules: >-
+  Use only the task brief and the files in the data view. Data use in this task (the task owner's protocol, it
+  overrides any generic rule about evaluation labels): train on ALL 1638 train cases; do not hold any train cases
+  out (the training set is small). The val targets are given in the data view for this purpose: a program may and
+  should read them to choose among the checkpoints of its own run (for example the epoch with the best val SSIM),
+  never as training targets, for gradient updates or for fitting anything else to them. Val and test inputs may
+  only be read to predict their own outputs, each case on its own; the test targets are hidden and scored once,
+  after the run, for the final method only. Do not look for or use any other copy of these simulations or their outputs, the
+  code, text or weights of any existing GPR surrogate, or the evaluator. Training time is free within the job time limit
+  (6 h); the final method's inference cost must not exceed the task's cap. No network access.
+runtime_notes: >-
+  Runtime: every job runs on one A100 MIG 1g.10gb slice (10 GB GPU memory, about 1/7 of an A100's compute), 4 CPU
+  cores, 16 GB RAM. The job time limit covers training, the prediction and the set-up.

@@ -1,0 +1,176 @@
+# VHRM forward task package: parametric forward PINN for a continuous circular tunnel lining with nonlinear VHRM-1
+# soil springs. Reference = finite-element (Kratos) solutions of the 45 evaluation cases, expected under
+# dataset/pinn_vhrm/ at the repository root (not distributed; hidden from agents). Every method gets the same given
+# preprocessing and output scaling (see the brief); nothing else derived from several parameters is allowed.
+# Nothing an agent sees (brief, contract, runtime_notes, data_rules, seed program, data_view) carries any number of
+# the human expert's PINN. human_reference stays empty.
+name: pinn_vhrm
+brief: |
+  Task: build a physics-informed neural network (PINN) that predicts the response of a continuous, joint-free
+  circular tunnel lining embedded in soil, from the governing equations alone. This is a FORWARD, PARAMETRIC problem:
+  no solution data of any kind (finite-element, analytical, semi-analytical or other) may be used as a training
+  target, and the prediction must come from the trained network (see Rules).
+
+  Forward model: given an angular position theta and six physical parameters, predict the response of the lining at
+  that position; evaluated around the full circumference it gives the response profiles.
+    input                                     training range        unit
+    theta, position around the ring           0-360 (periodic)      deg
+    E_s, soil Young's modulus                 75-300                MPa
+    sigma_v, applied vertical pressure        0.25-0.45             MPa
+    K0, lateral earth-pressure coefficient    0.40-0.90             -
+    R_o, outer lining radius                  3.0-6.0               m
+    t, lining thickness                       0.30-0.60             m
+    E_l, lining Young's modulus               25-40                 GPa
+  Geometry constraint: only combinations with t/R_m <= 0.15, where R_m = R_o - t/2. Use R_o as the beam-axis and
+  bedding radius.
+  Fixed inputs: reference ring width B = 2.0 m; soil Poisson's ratio nu_s = 0.30; cohesion c = 5 kPa
+  (c = 0.005 MPa); friction angle phi = 37 deg, entered as phi = 37/57.297 rad; spring stiffness factor beta = 2.
+  Horizontal pressure sigma_h = K0 sigma_v.
+
+  Conventions: theta is measured from the crown towards the right springline. Radial displacement u_r is positive
+  outwards; tangential displacement u_t is positive in the direction of increasing theta. With outward unit normal
+  n, the applied traction is (-sigma_h n_x, -sigma_v n_y); multiply tractions by B to obtain line loads.
+  Soil-lining interaction (nonlinear springs). Pressures p_n, p_s in MPa, stiffnesses h_n, h_s in MPa/m, spring
+  displacements in m, E_s in MPa:
+    Delta_sigma_conf = [(sigma_h + sigma_v)/2] nu_s/(1 - nu_s)
+    p_n = 2 c cos(phi)/(1 - sin(phi)) + [(1 + sin(phi))/(1 - sin(phi))] Delta_sigma_conf
+    p_s = [(sigma_h + sigma_v)/2] tan(phi)
+    h_n = beta E_s / [(1 + nu_s) R_o],   h_s = h_n / 3
+    calibration: f = sqrt(sigma_v^2 + sigma_h^2),  chi = f / {p_n ln[p_n^2/(p_n - f)]}, evaluated with the numerical
+      values of p_n and f in MPa, f < p_n; the same chi is used for both spring directions
+    r_n = chi p_n ln[1 + h_n max(u_r, 0)/p_n]   (zero-offset normal reaction)
+    r_s = chi p_s sign(u_t) ln[1 + h_s |u_t|/p_s]   (signed tangential reaction)
+    The spring traction on the lining has components -r_n (normal) and -r_s (tangential).
+  Circular beam equilibrium (primes = d/dtheta in radians; R = R_o, A = B t, I = B t^3/12; total ring-width
+  resultants):
+    eps = (u_t' + u_r)/R,   kappa = (u_t' - u_r'')/R^2,   N = E_l A eps,   M = E_l I kappa
+    q_r = B[-sigma_h sin^2(theta) - sigma_v cos^2(theta) - r_n]
+    q_t = B[(sigma_v - sigma_h) sin(theta) cos(theta) - r_s]
+    N/R - M''/R^2 = q_r,   -N'/R - M'/R^2 = q_t
+  q_r and q_t are the net line loads; N is positive in tension and M is positive for positive kappa. Divide N and M
+  by B to report them per metre of tunnel width. The fields are periodic around the closed ring.
+
+  Outputs: u_r and u_t in mm, axial force N in MN/m and bending moment M in MN m/m (per metre of tunnel width).
+  Preprocessing and output scaling (given; the same for every method):
+    Inputs: the angle enters only as cos(2 theta) (the problem is symmetric about both axes), and the six parameters
+      are each scaled to [-1, 1] over their training range, E_s on a log scale and the other five linearly:
+      x = 2 (v - lo)/(hi - lo) - 1, for E_s x = 2 (ln v - ln lo)/(ln hi - ln lo) - 1. No other input features.
+    Outputs: u_r = s_u z1, u_t = sin(2 theta) s_u z2, N = s_N z3, M = s_M z4 (z = network outputs, s = per-case
+      scales); a method may predict fewer quantities (e.g. only u_r, u_t) and derive the rest, using the same scales.
+    Per-case scales, from the closed-form solution of the same ring on LINEAR springs with the initial VHRM-1 tangent
+      stiffness (per metre of tunnel width, consistent units, e.g. m, MN, MPa): k_n = chi h_n, k_s = chi h_s,
+      EA = E_l t, EI = E_l t^3/12, R = R_o, p0 = (sigma_v + sigma_h)/2, p2 = (sigma_v - sigma_h)/2,
+      a0 = -p0 / (EA/R^2 + k_n),
+      A11 = EA/R^2 + 16 EI/R^4 + k_n,  A12 = 2 EA/R^2 + 8 EI/R^4,  A22 = 4 EA/R^2 + 4 EI/R^4 + k_s,
+      det = A11 A22 - A12^2,  a2 = (-A22 p2 - A12 p2)/det,  b2 = (A12 p2 + A11 p2)/det,
+      s_u = |a0| + |a2|,  s_N = EA/R (|a0| + |a2 + 2 b2|),  s_M = max(EI/R^2 |2 b2 + 4 a2|, 1e-3 s_N t).
+    Loss normalisation may use these scales and the load magnitudes p0 and p2.
+    Not allowed: any other input feature, output or residual scale built by combining several parameters
+      (e.g. stiffness ratios), or any other analytic or approximate solution used as a feature, scale or ansatz.
+  Rules: physics only. Within the preprocessing and scaling above, any network architecture, hard constraints, loss
+  weights, sampling and optimiser are allowed; the governing equations above must be imposed through training. The prediction at an
+  evaluation point must be the trained network's output (and derivatives of it, e.g. for N and M): no numerical
+  solution of the equations per parameter set or per evaluation case (no finite-difference, finite-element,
+  Fourier/Ritz/spectral or shooting solve, no linear or nonlinear system solved for the response or for
+  coefficients of a basis), neither as a training target nor at prediction time; every trainable parameter is fitted
+  by gradient-based training on the physics loss. Report any change to the physics explicitly. Compute budget: the
+  training-time limit per seed depends on the GPU the job receives (each job is placed on the fastest GPU free at
+  the time; read its name with torch.cuda.get_device_name(0)): NVIDIA V100-SXM2 32 GB 34 min; NVIDIA A100 80GB
+  full card 44 min; NVIDIA A100 MIG 1g.10gb slice 68 min. The three limits give about the same
+  effective compute. Report the GPU model and the training wall time. Each job trains ONE seed (--seed); the final method is reported
+  as the mean over seeds 0, 1 and 2, so it must be robust to the seed. One trained model serves all evaluation cases
+  (no per-case training).
+
+  Evaluation points (data view points/, inputs only, no results): cases.csv (case, E_s, sigma_v, K0, R_o, t, E_l in
+  MPa, MPa, -, m, m, GPa; 45 parameter combinations inside the training range) and angles.csv (theta_deg; the same
+  400 angles for every case).
+  Scoring: against a nonlinear finite-element solution of exactly this formulation (hidden), per case and quantity
+  by the relative L2 error over the ring e = ||q_pred - q_ref||_2 / ||q_ref||_2 x 100 %, q in (u_r, u_t, N, M).
+  Selection metric ref/score = -mean over the 45 cases and 4 quantities of log10(e / 1 %), higher is better
+  (0 = geometric-mean error 1 %, +1 = 0.1 %). Per-quantity scores ref/nl_u_r, ref/nl_u_t, ref/nl_N, ref/nl_M =
+  -mean over the cases of log10(e / 1 %). A job whose file is missing or unreadable, lacks any (case, angle) pair or
+  contains non-finite values is not scored. Goal: maximise ref/score.
+  Files to write to $RSI_OUTPUTS/pred/ (k = the job's seed):
+    pred_seed{k}.csv        case, theta_deg, u_r, u_t, N, M   one row per case and angle of the data view
+                                                               (mm, mm, MN/m, MN m/m)
+    run_info_seed{k}.json   GPU model, training wall time, iterations, final loss, equilibrium residual on new
+                            points
+  Inference cost = wall time of one full prediction pass (python main.py --predict-only: load the trained model,
+  predict every evaluation point, write the CSV) on the job's GPU; the final method must not exceed 60 s.
+metric: {name: score, higher_is_better: true, reported_split: ref, selection_split: ref, curve_comparable: false}
+data_view:
+  - {src: data_view/points, dest: points}
+hidden_paths:
+  # the reference solutions
+  - ../../dataset
+  # run configs (goals and notes on earlier runs) and the repository history: never shown to agents
+  - ../../configs
+  - ../../.git
+eval_dir: eval
+human_reference: {}
+budget: {job_time_cap_min: 100, api_usd_cap: 0.0, default_job_reserve_h: 0.25}
+# Inference cost is not part of the benchmark; a generous fixed bound (a task rule, not a human measurement) keeps
+# the framework's final-pick gate meaningful: one full prediction pass <= 60 s on the job's GPU.
+inference: {reference_s_per_img: 60.0, cap_explore: 5, cap_final: 1}
+fidelity:
+  full: {steps: 100, time_limit_min: 90, gpu_h_est: 0.8}   # A100-eq h (measured factors); slice: 68 min training + set-up
+default_fidelity: full
+calibration: {sigma: 0.03}   # score units (prior guess)
+seeds: [0, 1, 2, 3, 4, 5]
+seed_program: seed_noprior
+contract: |
+  Hardware and software: a job runs on one GPU (an NVIDIA A100 80GB, an A100 MIG 1g.10gb slice of 10 GB, or a
+  V100-SXM2 32 GB), and the same program must run unchanged on each, with Python 3.11 or later and torch 2.1 or
+  later. All support float64. Use only APIs that exist in torch 2.1. Known torch 2.1 issue: after torch.set_default_dtype(torch.float64) the default
+  (foreach) Adam/AdamW fails on the GPU (its step counter is created as a float64 CPU tensor); pass foreach=False to
+  the optimizer, or keep the default dtype float32 and cast the networks and tensors to float64 explicitly.
+  Installed packages: torch, numpy, scipy, pandas, pyyaml, scikit-learn, matplotlib; no network, no
+  compiled extensions.
+  python main.py --seed SEED --fidelity full [--dry-run]
+    Trains one model for this seed from the physics alone (within the training-time limit of the job's GPU), reads the evaluation points
+    from $RSI_DATA_VIEW/points/ and writes the two files listed in the brief to $RSI_OUTPUTS/pred/ with k = SEED.
+    Saves the trained model under $RSI_OUTPUTS/model/ (with its loading code). Learning curve (optional): append
+    {"step": int, "split": "train", "metric": "loss", "value": float} lines to $RSI_OUTPUTS/metrics.jsonl (not
+    scored). Stop cleanly (exit 0 within seconds, after writing predictions of the current model) when
+    $RSI_OUTPUTS/STOP appears.
+    --dry-run: a fast path (a few minutes at most) that exercises every part and writes the prediction file.
+    Scores are computed from the prediction file by the task's evaluator after the program exits; any score the
+    program reports itself is ignored.
+  python main.py --predict-only
+    Predict entry, timed end to end by the cost meter: loads the trained model from $RSI_TRAIN_OUTPUTS/model/ and
+    writes the prediction CSV to $RSI_OUTPUTS/pred/.
+commands:
+  train: python main.py --seed {seed} --fidelity {fidelity}
+  dryrun: python main.py --seed {seed} --fidelity {fidelity} --dry-run
+  smoke: python main.py --seed 0 --fidelity full --dry-run
+  predict: python main.py --predict-only
+evaluator:      # trusted scorer: phase 2 of every train/dry-run job, outside the candidate sandbox
+  command: >-
+    python -I {task_dir}/eval/evaluate.py --task-dir {task_dir}
+    --outputs {outputs} --out {result} --fidelity {fidelity} --purpose {purpose}
+  predictions: []   # evaluate.py opens pred/ and every file itself with O_NOFOLLOW
+cost_meter:
+  command: >-
+    python -I {task_dir}/eval/cost_meter.py --task-dir {task_dir}
+    --pred-dir "$RSI_PREDICT_OUT/pred" --out {outputs}/cost.json --repeats 1 --warmup 0
+  gpu: any
+  cpus: 4
+  mem_gb: 8
+  time_limit_min: 15
+  gpu_h_est: 0.04
+  reference_device: "NVIDIA A100 MIG 1g.10gb"
+resources: {gpu: any, cpus: 4, mem_gb: 8}
+dryrun: {time_limit_min: 15, gpu_h_est: 0.03}
+sandbox: {network: false}
+data_rules: >-
+  Use only the task brief and the files in the data view. The evaluation points carry inputs only. No
+  finite-element, analytical, semi-analytical or other solution data of this problem may be used as a training
+  target, for fitting, or for choosing anything inside the program; the governing equations must be imposed through
+  training, and the prediction must be the trained network's output (no numerical solve per parameter set or case).
+  Do not look for or use any other copy of a solution of this problem, published results for it, the code or text of
+  any existing implementation, or the evaluator. Report physics changes explicitly. Respect the compute budget: the
+  training-time limit per seed of the job's GPU (V100 34 min, A100 44 min, A100 MIG 1g.10gb slice 68 min). No
+  network access.
+runtime_notes: >-
+  Runtime: a job runs on one A100 80GB, one A100 MIG 1g.10gb slice or one V100-SXM2 32 GB, with 4 CPU cores and
+  8 GB RAM; the GPU is the fastest one free when the job is placed. The job time limit covers training, the prediction and the set-up.

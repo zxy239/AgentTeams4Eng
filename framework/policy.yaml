@@ -1,0 +1,104 @@
+# Initial search policy of the RSI arm ("ours"). Loop C may change these values (and the slot code) within bounds.
+# All thresholds are in units of the task's measured seed std (sigma) unless stated otherwise.
+version: ours-v1-pacer
+
+# Loop B's move ladder (stages). When a stage ends is the manager's call (Loop C): it may advance at any gate, and
+# curve pacing asks it explicitly when the best-so-far curve has plateaued. No GPU-h total is planned and no stage has a
+# budget share: tasks differ in training cost, so totals are not comparable; each stage lasts as long as the evidence
+# says it still pays. The run's GPU-h limit is a safety cap only (the manager is warned when it gets close).
+phases:
+  - name: architecture
+    max_fidelity: full
+    moves: >-
+      architecture and new solution routes only: modules, losses, training paradigms, backbones, in-network fusion
+      (dual-stream, multi-branch, feature fusion trained end to end). No thresholds tuning, test-time augmentation or
+      other post-processing, no ensembles of separately trained models.
+  - name: inference
+    max_fidelity: full
+    boosters_allowed: true
+    moves: >-
+      single-model inference-time methods on top of the best architectures: decision-threshold mechanisms (their values are tuned by Loop A), test-time
+      augmentation and post-processing of the predictions. Architecture changes are still allowed. No ensembles of
+      separately trained models.
+  - name: ensemble
+    max_fidelity: full
+    boosters_allowed: true
+    final: true              # the final cost cap applies before training, and contenders are measured as they finish
+    moves: >-
+      final stage: combine and confirm what the search has already found, as far as the finalists' measured cost
+      leaves room under the final inference-cost cap: ensembles or fusion of models already trained and scored,
+      distilling such a combination or a booster that paid into one model, re-applying the boosters that paid to the
+      best raw model, and confirming the finalists with more seeds. No new trained methods, unless the error analysis of
+      the finalists shows an error that no tested method addresses (name it and the evidence); an untested training-free
+      booster may get one test on the finalists within the cap.
+
+allocate:                    # where the researcher's proposals go (rsi/evolve/slots/allocate.py)
+  # manager-planned supply (user 2026-11-12, after dowser-A2m3b's 238 candidates): before the manager's first
+  # decision the search explores min_open_families distinct directions; after it, new candidates exist only as the
+  # manager admits them (go + max_nodes per family, new_families for new directions). Free slots stay free.
+  managed: true
+  min_open_families: 4
+
+pacer:                       # Loop C management parameters (bounds in rsi/evolve/pacer.py EDITABLE)
+  min_open_families: 4       # set-based start: open directions kept in the first stage
+  scout_quota: 2             # nodes per family while it is scouted
+  explore_frac: 0.2          # share of requests reserved for new directions
+  gate_every: 2              # finished candidates between manager decisions
+  sigma_scale: 1.0           # multiplies the task's seed-noise sigma (manager's dataset-level correction)
+  scout_fidelity: low        # fidelity of scouting runs (when the task defines it)
+  strong_signal_sigma: 3.0   # a child this far above its first parent calls the manager at once (deep-dive decision)
+  failure_burst: 3           # this many failed/invalid candidates since the last decision call the manager
+  max_quiet_h: 2.0           # the manager is called at least this often while candidates finish (and reports)
+  self_modify: true          # Loop C may edit parameters and rewrite its control methods (false: the fixed-C0 arm)
+  method_review_every: 6     # manager calls between method reviews (level-3 self-improvement)
+  kill_audit_p: 0.1          # a killed family's best node is re-tested at the top fidelity with this probability,
+  kill_audit_p_thin: 0.3     # or this one when the kill rested on thin evidence (<= 2 scored nodes, none at top)
+  audit_budget_frac: 0.1     # audits stay within this share of the GPU-h spent
+  calibration_pairs: 4       # early scouts are re-run at the top fidelity until this many low/top pairs exist
+  hit_window: 16             # finished children in the child-hit-rate window (diminishing returns -> pace question);
+                             # dev-run-2 replay: 12 fired falsely at 23 h, before the biggest gains; 16 first at 30 h
+
+loop_a:                      # tuning of fixed compositions (rsi/evolve/loop_a.py): best composition of each
+  trials_per_composition: 4  # developed family gets this many config-only trials (random / LLM tuner alternating)
+  idle_fill_trials: 1        # extra seeded random trials of the incumbent's composition while GPUs would idle
+                             # (dowser-A2r3: random trials median -0.11 sigma, none > +0.25; they cost GPU-h)
+  random_every: 4            # trial i is a seeded random draw when i % random_every == 0, else the LLM tuner (dev run
+                             # 2: tuner median +0.2 sigma, 3/9 > 1 sigma; random -0.04, 2/21)
+
+buffer:
+  ready_target: 3            # implemented + dry-run-passed candidates waiting for a GPU
+  max_proposals_per_call: 4
+
+early_stop:                  # successive halving on learning curves, against a same-setting control
+  rungs: [0.25, 0.5]         # fractions of the schedule where decisions are taken
+  kill_margin_sigma: 1.0     # kill if below control minus this margin
+  min_points: 3
+  audit_p: 0.2               # audit lottery: share of would-be kills that keep running (adapted to calibration)
+
+promote:                     # extra seeds for close calls (OCBA-style)
+  default_seeds: 1           # dowser-A2r3: seeds 1-3 took 49% of the GPU-h while the seed sd (0.15) was far below the
+                             # item error (0.5-1.0); close calls still get extra seeds, controls keep two
+  max_extra_seeds: 2
+  close_call_sigma: 1.0
+  top_fidelity_only: true    # a lower-fidelity score cannot become the incumbent: no extra seeds there
+  max_extra_share: 0.2       # no more extra seeds once they are this share of the training jobs (dev run 2: 42%)
+
+phase_switch:
+  stall_rounds: 3            # finished candidates without a > 1 sigma improvement before the pacing question
+
+
+selection:                   # C0's own selection pool when the task gives only train and the reported split
+  initial_frac: 0.15         # share of the training pool carved out at the start (Loop C may grow it later)
+  min_items: 40
+  low_frac: 0.33             # low fidelity scores a fixed prefix of that first pool
+
+memory:
+  review_every: 20          # finished candidates between periodic strategist memory reviews
+
+context:
+  token_budget: {researcher: 40000, engineer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
+  # cards per role; engineer and analyst work on one node, so the cards of the focus family and its ancestors
+  # (ranked first) are enough (dowser-A2m2: 12 cards were ~5k of an engineer's 17k-token prompt)
+  k_cards: {default: 12, engineer: 4, analyst: 4}
+
+inference_cost_cap: {explore: 5.0, final: 1.0}   # multiples of the human reference, end to end

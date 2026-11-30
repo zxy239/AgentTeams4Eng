@@ -1,0 +1,7 @@
+# plain U-Net baseline; every knob of main.py
+width: 32          # channels of the first level (doubled per level)
+levels: 4
+lr: 1.0e-3
+batch_size: 16
+patience: 20       # stop when the val SSIM has not improved for this many epochs
+time_cap_min: 330  # safety stop, inside the job time limit (6 h) with room for the prediction and set-up

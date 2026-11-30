@@ -1,0 +1,12 @@
+# Toy run config. Tests replace @TMP@ with a temporary directory (see tests/test_driver.py::make_env).
+run_id: toy-ours
+arm: ours
+task_path: "@TMP@/tasks/toy"
+runs_root: "@TMP@/runs"
+poll_s: 60
+snapshot_every: 200
+backends:
+  fake: {max_gpus: 4}
+llm: {}
+a100eq_factors: {a100: 1.0}
+budget: {}
