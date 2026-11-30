@@ -540,7 +540,7 @@ are resampled (whole groups when the task declares `metric.item_group`, a regex 
   realised median gain over the first parent, hits > 1 sigma, overall and in the last 20) and the last proposals the
   prechecker or reviewer rejected, with the reason (dev run 2: the same data-rule breach, gates computed on sel
   images, was rejected 20 times).
-- Researcher remedy map (m5): the researcher's optional `remedy_map` (error component, remedy type, status tested |
+- Researcher remedy map: the researcher's optional `remedy_map` (error component, remedy type, status tested |
   weak | untested | outside_phase | ruled_out, evidence) is validated leniently (`driver.clean_remedy_map`: malformed
   items dropped, at most 30), kept in the round's apply record, and the latest one (`Driver._remedy_map`) is rendered
   into the next researcher request to be updated, not rewritten (dowser-A2m4: a confounded test drifted to "ruled out"

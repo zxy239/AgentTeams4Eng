@@ -18,7 +18,7 @@ audited and replayed.
 A human defines only the task package: the task description, the objective, the evaluation metric and the data
 partition. The framework never sees the expert methods it is compared with.
 
-The same frozen framework (version m5) outperformed recent expert-designed baselines on
+The same frozen framework (version V1) outperformed recent expert-designed baselines on
 three tasks:
 
 | task | metric | framework | expert baseline |
@@ -35,12 +35,12 @@ Each version of the framework is a tag of this repository and a GitHub release.
 
 | version | tag | status |
 |---|---|---|
-| m5 | `m5` | frozen; the version used for every run reported in the paper |
+| V1 | `v1` | frozen; the version used for every run reported in the paper |
 
-Later versions will be added as new tags. To reproduce the paper, use tag `m5`:
+Later versions (V2, ...) will be added as new tags. To reproduce the paper, use tag `v1`:
 
 ```
-git clone --branch m5 https://github.com/zxy239/AgentTeams4Eng.git
+git clone --branch v1 https://github.com/zxy239/AgentTeams4Eng.git
 ```
 
 ---
@@ -117,6 +117,8 @@ python -m rsi status --config ../configs/gpr-tun800-A2r1.yaml
 | `dowser-A2m5f1.yaml` ... `dowser-A2m5f3.yaml` | seepage, stress tests (forked from a logged state with `rsi fork`) |
 | `gpr-tun800-A2r1.yaml` | GPR forward surrogate |
 | `pinn-vhrm-A2r2.yaml` | lining PINN |
+
+The config names are the run IDs of the paper's runs (internal labels).
 
 ## Tests
 
