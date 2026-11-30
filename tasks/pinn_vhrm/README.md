@@ -4,6 +4,9 @@ Parametric forward PINN of a continuous circular tunnel lining with nonlinear VH
 (`task.yaml`) gives the governing equations, the parameter ranges, the preprocessing and output scaling every method
 must use, and the 45 evaluation cases (`data_view/points/`, inputs only).
 
+The formulation, preprocessing and scaling follow the human baseline, VHRM V5 (M. Bahri,
+https://github.com/mazibahri/PIMEX/tree/main/VHRM_PINN).
+
 - `eval/evaluate.py`, `eval/score.py`: the trusted scorer (relative L2 error of u_r, u_t, N and M against a
   finite-element reference, combined into `ref/score`).
 - `eval/cost_meter.py`: timing of one full prediction pass.
