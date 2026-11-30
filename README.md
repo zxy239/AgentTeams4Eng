@@ -3,6 +3,9 @@
 This repository contains the official implementation for the paper:
 **"Automating Computational Engineering Research with AI Agent Teams."**
 
+All results reported in the paper were obtained with **version V1** of the framework (tag [`v1`](https://github.com/zxy239/AgentTeams4Eng/releases/tag/v1)).
+Later versions may differ from the paper; see [Versions](#versions).
+
 ---
 
 ## Overview
