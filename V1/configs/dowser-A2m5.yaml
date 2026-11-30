@@ -1,9 +1,9 @@
-# Seepage segmentation, stress test 2: restarted with `rsi fork` from a logged poor state.
+# Seepage segmentation, Proposed r1 (structured manager).
 # Site settings are not part of this file: add a `backends` entry for your cluster (e.g. `cluster: {kind: slurm,
 # max_gpus: 4, gpu_partition: ..., any_gres: [...]}`, see orchestrator/rsi/sched/slurm_cluster.py), an A100-equivalent
 # factor for every GPU type it uses, and the accounts of `llm` (orchestrator/rsi/llm/claude_cli.py). Relative paths
-# are resolved against the repository root.
-run_id: dowser-A2m5f2
+# are resolved against the version folder (V1/).
+run_id: dowser-A2m5
 arm: ours
 task_path: tasks/dowser
 poll_s: 60

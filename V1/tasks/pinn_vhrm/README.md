@@ -13,5 +13,4 @@ https://github.com/mazibahri/PIMEX/tree/main/VHRM_PINN).
 - `seed_noprior/`: an optional first program (see `seed_program` in `task.yaml`).
 
 The finite-element reference solutions are not distributed. The scorer expects them as
-`dataset/pinn_vhrm/reference.csv` (columns case, theta_deg, u_r, u_t, N, M in mm, mm, MN/m, MN m/m) at the repository
-root.
+`dataset/pinn_vhrm/reference.csv` (columns case, theta_deg, u_r, u_t, N, M in mm, mm, MN/m, MN m/m) in the version folder (V1/).

@@ -1,6 +1,6 @@
 # GPR Tun-800 task package: fast surrogate of gprMax forward simulation (GPR4Net paper, Zhu, Ye, Wu, Giannakis,
 # Sheil, Ninić 2026; code github.com/M-Twin4US/GPR4Net @233501a). Data built from the Tun-800 files
-# (dataset/gpr_tun800 at the repository root, eval/build_view.py; the released checkpoint gives test SSIM 0.9068 /
+# (dataset/gpr_tun800 in the version folder (V1/), eval/build_view.py; the released checkpoint gives test SSIM 0.9068 /
 # MSE 1.103e-3 on them, the paper 0.9068 / 1.102e-3).
 # Nothing an agent sees (brief, contract, runtime_notes, data_rules, seed program, data_view) carries the human
 # expert's architecture, input encoding, loss, recipe, scores or training time (as the PINN case). human_reference

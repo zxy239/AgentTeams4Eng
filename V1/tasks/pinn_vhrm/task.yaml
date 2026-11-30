@@ -1,6 +1,6 @@
 # VHRM forward task package: parametric forward PINN for a continuous circular tunnel lining with nonlinear VHRM-1
 # soil springs. Reference = finite-element (Kratos) solutions of the 45 evaluation cases, expected under
-# dataset/pinn_vhrm/ at the repository root (not distributed; hidden from agents). Every method gets the same given
+# dataset/pinn_vhrm/ in the version folder (V1/) (not distributed; hidden from agents). Every method gets the same given
 # preprocessing and output scaling (see the brief); nothing else derived from several parameters is allowed.
 # Nothing an agent sees (brief, contract, runtime_notes, data_rules, seed program, data_view) carries any number of
 # the human expert's PINN. human_reference stays empty.

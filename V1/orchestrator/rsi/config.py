@@ -161,7 +161,7 @@ def load_run_config(path: str | Path) -> RunConfig:
     if var is not None and (raw["arm"] != "ours" or not isinstance(var, str) or not var.isidentifier()
                             or var in ("baseline", "prompts", "rules", "knowledge_cards")):
         raise ConfigError("policy_variant must name a framework subdirectory (an identifier) and needs arm 'ours'")
-    for k in ("task_path", "framework_root", "runs_root"):   # relative paths: from the repository root
+    for k in ("task_path", "framework_root", "runs_root"):   # relative paths: from the version folder (V1/)
         if raw.get(k) is not None and not Path(str(raw[k])).is_absolute():
             raw[k] = str(RSI_ROOT / str(raw[k]))
     return RunConfig(**raw)

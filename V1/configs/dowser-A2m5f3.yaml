@@ -2,7 +2,7 @@
 # Site settings are not part of this file: add a `backends` entry for your cluster (e.g. `cluster: {kind: slurm,
 # max_gpus: 4, gpu_partition: ..., any_gres: [...]}`, see orchestrator/rsi/sched/slurm_cluster.py), an A100-equivalent
 # factor for every GPU type it uses, and the accounts of `llm` (orchestrator/rsi/llm/claude_cli.py). Relative paths
-# are resolved against the repository root.
+# are resolved against the version folder (V1/).
 run_id: dowser-A2m5f3
 arm: ours
 task_path: tasks/dowser

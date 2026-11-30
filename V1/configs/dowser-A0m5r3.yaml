@@ -1,9 +1,9 @@
-# Seepage segmentation, plain r1 (plain LLM manager: policy variant `plain`).
+# Seepage segmentation, plain r3 (plain LLM manager: policy variant `plain`).
 # Site settings are not part of this file: add a `backends` entry for your cluster (e.g. `cluster: {kind: slurm,
 # max_gpus: 4, gpu_partition: ..., any_gres: [...]}`, see orchestrator/rsi/sched/slurm_cluster.py), an A100-equivalent
 # factor for every GPU type it uses, and the accounts of `llm` (orchestrator/rsi/llm/claude_cli.py). Relative paths
-# are resolved against the repository root.
-run_id: dowser-A0m5r1
+# are resolved against the version folder (V1/).
+run_id: dowser-A0m5r3
 arm: ours
 policy_variant: plain
 task_path: tasks/dowser

@@ -15,7 +15,7 @@ caps. Everything in this package except `data_view/` and the seed program is hid
 
 ## Data
 
-The dataset is not distributed here. Place it at the repository root:
+The dataset is not distributed here. Place it in the version folder (V1/):
 
 ```
 dataset/seepage/train/          571 training images (H4_38.jpg is the support image)

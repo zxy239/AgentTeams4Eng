@@ -1,5 +1,5 @@
 # DOWSER task package: 1-shot water-seepage segmentation. Splits: data_view/splits/*.txt (make_splits.py).
-# Data: dataset/seepage/ at the repository root (see README.md). Visible to agents: data_view/ and the seed program
+# Data: dataset/seepage/ in the version folder (V1/) (see README.md). Visible to agents: data_view/ and the seed program
 # only. Hidden: eval/, every other file of this package, the train and val labels.
 name: dowser
 brief: |
