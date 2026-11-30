@@ -18,7 +18,7 @@ audited and replayed.
 A human defines only the task package: the task description, the objective, the evaluation metric and the data
 partition. The framework never sees the expert methods it is compared with.
 
-The same frozen framework (version m5, the code in this repository) outperformed recent expert-designed baselines on
+The same frozen framework (version m5) outperformed recent expert-designed baselines on
 three tasks:
 
 | task | metric | framework | expert baseline |
@@ -26,6 +26,22 @@ three tasks:
 | one-shot water-seepage segmentation in tunnel inspection images | val mIoU (%) | 88.5-90.4 | 84.67 |
 | ground-penetrating radar (GPR) forward surrogate | test SSIM | 0.950 | 0.906 |
 | physics-informed neural network (PINN) for a tunnel lining on non-linear soil springs | median error, relative to the baseline | 1/40 to 1/20 | 1 |
+
+---
+
+## Versions
+
+Each version of the framework is a tag of this repository and a GitHub release.
+
+| version | tag | status |
+|---|---|---|
+| m5 | `m5` | frozen; the version used for every run reported in the paper |
+
+Later versions will be added as new tags. To reproduce the paper, use tag `m5`:
+
+```
+git clone --branch m5 https://github.com/zxy239/AgentTeams4Eng.git
+```
 
 ---
 
