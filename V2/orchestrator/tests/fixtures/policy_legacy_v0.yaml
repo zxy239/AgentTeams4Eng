@@ -1,0 +1,40 @@
+# Frozen copy of the pre-PACER policy (framework-v0). Infrastructure tests (crash recovery, async LLM, sandbox,
+# cost caps) run on it so their node/round sequences stay stable while the research policy evolves.
+# Initial search policy of the RSI arm ("ours"). Loop C may change these values (and the slot code) within bounds.
+# All thresholds are in units of the task's measured seed std (sigma) unless stated otherwise.
+version: ours-v0
+
+phases:            # long-horizon schedule; fractions of the run's A100-equivalent GPU-hour budget
+  - {name: breadth,  budget_frac: 0.30, max_fidelity: low}
+  - {name: review,   budget_frac: 0.10, max_fidelity: low}
+  - {name: depth,    budget_frac: 0.45, max_fidelity: full}
+  - {name: finalise, budget_frac: 0.15, max_fidelity: full, boosters_allowed: true}
+
+buffer:
+  ready_target: 3            # implemented + dry-run-passed candidates waiting for a GPU
+  max_proposals_per_call: 4
+
+allocate:                    # family allocation (UCB over families)
+  ucb_c: 1.0
+  family_quota_breadth: 2    # max nodes per family in the breadth phase
+  min_families_breadth: 5
+
+early_stop:                  # successive halving on learning curves, against a same-setting control
+  rungs: [0.25, 0.5]         # fractions of the schedule where decisions are taken
+  kill_margin_sigma: 1.0     # kill if below control minus this margin
+  min_points: 3
+
+promote:                     # extra seeds for close calls (OCBA-style)
+  default_seeds: 2
+  max_extra_seeds: 2
+  close_call_sigma: 1.0
+
+phase_switch:
+  stall_rounds: 3            # rounds without improvement beyond 1 sigma before moving on
+
+
+context:
+  token_budget: {researcher: 40000, engineer: 30000, analyst: 8000, reviewer: 12000, strategist: 50000}
+  k_cards: 12
+
+inference_cost_cap: {explore: 5.0, final: 1.0}   # multiples of the human reference, end to end

@@ -81,8 +81,9 @@ do not share files, so one folder can be copied or run on its own.
 | version | folder | status |
 |---|---|---|
 | V1 | [`V1/`](V1) | frozen; the version used for every run reported in the paper |
+| V2 | [`V2/`](V2) | V1 plus fixes from the paper's runs and later test runs; the agents also write the first program ([changes](V2/CHANGELOG.md)) |
 
-Later versions (V2, ...) will be added as new folders; `V1/` stays unchanged. To download only one version:
+Later versions are added as new folders; earlier folders stay unchanged. To download only one version:
 
 ```
 git clone --depth 1 --filter=blob:none --sparse https://github.com/zxy239/AgentTeams4Eng.git

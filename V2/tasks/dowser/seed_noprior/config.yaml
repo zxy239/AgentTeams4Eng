@@ -1,0 +1,16 @@
+# Minimal no-prior baseline: frozen DINOv3 ViT-L/16 patch features + two mean prototypes (FG / BG) from the
+# support mask, cosine nearest prototype per patch. Every knob main.py reads is here.
+base_seed: 0               # effective seed = base_seed + --seed (the method itself is deterministic)
+patch_size: 16
+backbone:                  # paths are relative to $RSI_DATA_VIEW
+  repo: weights/dinov3-official
+  weights: weights/dinov3_vitl16_pretrain.pth
+  hub_entry: dinov3_vitl16
+target_category: 1         # seepage in support/train1.json; every other pixel is background
+short_side: 768            # input resize (aspect kept, both sides rounded down to a multiple of patch_size)
+fg_min_frac: 0.5           # a support patch is FG if its seepage fraction is >= this, else BG
+temperature: 0.1           # p_fg = softmax([cos_fg, cos_bg] / T)[0]; p_fg > 0.5 <=> nearest prototype is FG
+threshold: 0.5             # on the upsampled p_fg
+steps: 150                 # step value of the single learning-curve line (same scale as the task's fidelity)
+dry_run: {n_images: 2}
+png_compress_level: 1

@@ -1,0 +1,66 @@
+# DOWSER seed program (with the human prior): hyper-parameters of the paper / reference notebook.
+# Every value here can be changed by a tuning loop; main.py reads nothing else.
+base_seed: 3407            # effective seed = base_seed + --seed (seed 0 reproduces the notebook)
+patch_size: 16
+backbone:                  # frozen DINOv3 ViT-L/16, last layer, normed patch tokens (paths come from $RSI_DATA_VIEW)
+  repo: weights/dinov3-official
+  weights: weights/dinov3_vitl16_pretrain.pth
+  hub_entry: dinov3_vitl16
+support_classes: {target: 1, joint: 2, structure: [3, 4, 5]}   # train1.json ids: seepage, joint, bracket/pipe/cable
+
+proto:                     # prototype branch
+  aug_rounds: 9            # augmented views of the support image (+ the original)
+  scale_range: [0.8, 1.5]
+  crop_sizes: [768, 896, 1024]
+  max_pixels: 1920000      # 1600 x 1200
+  fg_min: 0.6              # patch FG fraction to count as FG (and joint < joint_max_for_fg)
+  joint_max_for_fg: 0.1
+  joint_min: 0.4
+  struct_min: 0.6
+  normal_max: 0.05
+  normal_cap: 3000         # max normal patches per view
+  fg_k_range: [16, 32, 64, 96, 128]                      # K-Means elbow search ranges
+  bg_k_range: [32, 64, 96, 128, 160, 192, 256, 320]
+  kmeans_batch: 4096
+  dry_run_k: {fg: 16, bg: 32}                            # --dry-run skips the elbow search
+  infer_size: [1200, 1600]  # (short, long) side at inference, orientation follows the image
+  topk_fg: 32
+  topk_bg: 96
+  temperature: 0.07
+
+mlp:                       # MLP branch
+  size: 768                # square input resolution
+  aug_rounds: 9
+  crop_scale: [0.4, 1.0]
+  angles: [45, 90, 135, 180, 225, 270, 315]
+  fg_min: 0.15
+  joint_max_for_fg: 0.10
+  joint_min: 0.10
+  struct_min: 0.50
+  normal_max: 0.05
+  normal_cap: 2000         # per view
+  normal_total_cap: 8000
+  hidden: [512, 256]
+  dropout: [0.4, 0.3]
+  epochs: 150
+  batch_size: 4096
+  lr: 0.0005
+  weight_decay: 0.01
+  label_smoothing: 0.1
+  feature_noise: 0.02
+  log_every: 10            # epochs between learning-curve lines
+
+fusion:
+  alpha: 0.6               # score = alpha * proto + (1 - alpha) * mlp
+  threshold: 0.55          # used when crf is off
+
+# Boosters: OFF by default (the framework enables them late). Paper final = tta + crf.
+boosters:
+  tta: false               # hflip test-time augmentation on both branches
+  morph: false             # binary opening (disk 1) + remove_small_objects after thresholding
+  crf: false               # DenseCRF argmax (replaces the threshold), then remove_small_objects
+  min_size: 30
+  crf_params: {iters: 5, pos_w: 3, pos_xy: 3, bi_w: 5, bi_xy: 50, bi_rgb: 10}
+
+dry_run: {aug_rounds: 1, epochs: 5, n_images: 2}
+png_compress_level: 1

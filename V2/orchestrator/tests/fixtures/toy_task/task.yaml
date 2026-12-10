@@ -1,0 +1,53 @@
+# Toy task package for orchestrator tests (no GPU, no real data). Every field load_task requires is present, plus
+# the fields the driver reads (commands, evaluator, cost_meter, resources, dryrun, calibration, seed_program,
+# inference, data_rules).
+# Tests copy this directory to <tmp>/tasks/toy and data/ to <tmp>/data, because the hidden-path model hides every
+# other task directory (and the orchestrator source tree) from agents.
+name: toy
+brief: |
+  Toy task for orchestrator tests: maximise the synthetic validation score of a dummy training program.
+  The program reads quality.txt and writes a learning curve towards that value; nothing is learned. Its final
+  predictions on the validation images are scored by the task's own evaluator.
+metric: {name: score, higher_is_better: true, reported_split: val, selection_split: val}
+data_view:
+  - {src: "../../data/train/*.txt", dest: train/}
+  - {src: ../../data/val_images, dest: val_images}
+hidden_paths: [eval/labels.txt]
+eval_dir: eval
+human_reference: {score: 0.62, infer_s_per_img: {mean: 0.05, median: 0.048}}   # cost caps apply to the mean
+budget: {gpu_h_a100eq: 8.0, job_time_cap_min: 120, api_usd_cap: 0.0, default_job_reserve_h: 0.5}
+inference: {cap_explore: 5, cap_final: 1}
+fidelity:
+  low: {steps: 1000, time_limit_min: 60, gpu_h_est: 0.4}
+  full: {steps: 1000, time_limit_min: 60, gpu_h_est: 0.4}
+default_fidelity: full
+calibration: {sigma: 0.02}
+seeds: [0, 1, 2, 3, 4, 5]
+seed_program: seed
+contract: |
+  python train.py --seed SEED --steps STEPS [--dry-run]
+    Trains the method in this directory. Every 100 steps it appends
+    {"step": int, "split": "val", "metric": "score", "value": float} to $RSI_OUTPUTS/metrics.jsonl (learning curve,
+    used for early stopping only). At the end it writes $RSI_OUTPUTS/predictions.txt: one line
+    "<image id> <probability of label 1>" per image in $RSI_DATA_VIEW/val_images. It stops cleanly (writing the
+    predictions of the last evaluated step) when $RSI_OUTPUTS/STOP appears. The score is computed from
+    predictions.txt by the task's evaluator after the program exits; any score the program reports itself is ignored.
+  python train.py --predict-only
+    Predict entry (timed end to end by the cost meter): writes $RSI_OUTPUTS/predictions.txt with the trained model.
+commands:
+  train: python train.py --seed {seed} --steps {steps}
+  dryrun: python train.py --seed {seed} --steps 20 --dry-run
+  smoke: python train.py --seed 0 --steps 20 --dry-run
+  predict: python train.py --predict-only
+evaluator:      # trusted scorer: phase 2 of every train/dry-run job, outside the candidate sandbox
+  command: python {task_dir}/eval/evaluate.py --predictions {outputs}/predictions.txt --labels {eval_dir}/labels.txt --out {result}
+  predictions: [predictions.txt]
+cost_meter:     # trusted timing harness for commands.predict; pinned to the fixed cost hardware (an A100)
+  command: python {task_dir}/eval/cost_meter.py --images "$RSI_DATA_VIEW/val_images" --out {outputs}/cost.json --repeats 3
+  gpu: a100
+  cpus: 2
+  time_limit_min: 10
+  gpu_h_est: 0.09      # >= what the fake cluster charges a cost job (5 min), so the budget guard holds
+resources: {gpu: any, cpus: 2, mem_gb: 8}
+dryrun: {time_limit_min: 5, gpu_h_est: 0.02}   # gpu: none|any|a100 (default resources.gpu); cpu_fallback: true
+data_rules: Use only the files in the data view; validation images have no labels.
