@@ -13,6 +13,7 @@ orchestrator/   the event-sourced orchestrator (Python package `rsi`), its tests
 tasks/         the paper's task packages: dowser (seepage segmentation), gpr_tun800 (GPR forward surrogate),
                pinn_vhrm (lining PINN); data are not included (see each task's README)
 configs/       the run configs of the paper's runs, without site settings
+search_trees/  the search tree of each of the paper's eight runs, from the seed program to the final method
 ```
 
 ## Requirements

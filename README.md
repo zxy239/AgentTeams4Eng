@@ -57,20 +57,20 @@ three tasks:
 
 ### Search trees
 
-Each figure traces one run of the paper from the seed program to the final method. Every box is an evaluated
+The search trees are in [`V1/search_trees/`](V1/search_trees). Each figure traces one run of the paper from the seed program to the final method. Every box is an evaluated
 candidate under the candidate it built on, the background marks the stage in which it was proposed, and dashed links
 show compositions of several candidates. The orange path leads to the final method. Each PNG has a PDF beside it for
 zooming.
 
 | task | manager | run 1 | run 2 | run 3 |
 |---|---|---|---|---|
-| seepage segmentation | proposed | [tree](resources/search_trees/seepage_proposed_run1.png) | [tree](resources/search_trees/seepage_proposed_run2.png) | [tree](resources/search_trees/seepage_proposed_run3.png) |
-| seepage segmentation | plain LLM | [tree](resources/search_trees/seepage_plain_run1.png) | [tree](resources/search_trees/seepage_plain_run2.png) | [tree](resources/search_trees/seepage_plain_run3.png) |
-| GPR forward surrogate | proposed | [tree](resources/search_trees/gpr_surrogate.png) | | |
-| tunnel-lining PINN | proposed | [tree](resources/search_trees/pinn_tunnel_lining.png) | | |
+| seepage segmentation | proposed | [tree](V1/search_trees/seepage_proposed_run1.png) | [tree](V1/search_trees/seepage_proposed_run2.png) | [tree](V1/search_trees/seepage_proposed_run3.png) |
+| seepage segmentation | plain LLM | [tree](V1/search_trees/seepage_plain_run1.png) | [tree](V1/search_trees/seepage_plain_run2.png) | [tree](V1/search_trees/seepage_plain_run3.png) |
+| GPR forward surrogate | proposed | [tree](V1/search_trees/gpr_surrogate.png) | | |
+| tunnel-lining PINN | proposed | [tree](V1/search_trees/pinn_tunnel_lining.png) | | |
 
 <p align="center">
-  <img src="./resources/search_trees/seepage_proposed_run1.png" alt="Search tree, seepage segmentation, proposed manager, run 1" width="100%">
+  <img src="./V1/search_trees/seepage_proposed_run1.png" alt="Search tree, seepage segmentation, proposed manager, run 1" width="100%">
 </p>
 
 ## Versions
