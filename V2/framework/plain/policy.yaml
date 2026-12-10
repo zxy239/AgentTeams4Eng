@@ -3,7 +3,7 @@
 # results and the actions available, without management methods: no stages per family, potentials, option values,
 # sigma-based gate checks, curve pacing, early stopping, extra seeds, audit lotteries, knowledge cards or self-
 # modification (no `pacer`, `early_stop`, `promote` or `phase_switch` section). Loop A (tuning) and Loop B (researcher,
-# prechecker, engineer, reviewer rounds, auditor and repairs, analyst cards, strategist memory) are as in
+# prechecker, developer, reviewer rounds, auditor and repairs, analyst cards, strategist memory) are as in
 # framework/policy.yaml; the sections below are copied from it unchanged unless marked.
 version: ours-v1-plain
 
@@ -65,10 +65,10 @@ memory:
   review_every: 20
 
 context:
-  token_budget: {researcher: 40000, engineer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
+  token_budget: {researcher: 40000, developer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
   # (variant) manager: 0 — the plain manager gets the run's memory (notebook, rules, family summaries, experiment tree,
   # raw-data pointers) without experiment cards; the other roles as in policy.yaml
-  k_cards: {default: 12, engineer: 4, analyst: 4, manager: 0}
+  k_cards: {default: 12, developer: 4, analyst: 4, manager: 0}
 
 inference_cost_cap: {explore: 5.0, final: 1.0}
 

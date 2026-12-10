@@ -6,7 +6,7 @@ Run with the task's Python (stand-alone: no import of ``rsi``)::
 
 It lists every file (path, bytes) and, where it can read them safely, the tensor keys and shapes: ``.safetensors``
 (header only), ``.npz`` / ``.npy`` (no pickles) and ``torch.save`` files (``weights_only=True``: no code runs). An
-engineer who loads this model in a later node sees its saved format instead of guessing it. Best effort: an
+developer who loads this model in a later node sees its saved format instead of guessing it. Best effort: an
 unreadable file is listed without keys, and the script never fails the job.
 """
 from __future__ import annotations

@@ -47,7 +47,7 @@ class JobSpec:
     mem_gb: int = 28
     time_limit_min: int = 120
     purpose: str = "train"        # "train" | "dryrun" | "cost" | "costcal" (cost meter on alternate hardware) | "eval"
-    #                               | "smoke" (an engineer session's smoke test)
+    #                               | "smoke" (a developer session's smoke test)
     seed: int | None = None       # optional; recorded in job_submitted
     # Untrusted phase: when set, render_script runs this bash text FIRST, inside the OS sandbox
     # (rsi.supervise.sandbox), and ``command`` afterwards as the trusted phase (evaluator) outside it.
@@ -136,7 +136,7 @@ class Backend(abc.ABC):
     name: str = "backend"
     #: True when outputs live on a remote cluster and must be copied back with ``sync_outputs``.
     remote_outputs: bool = False
-    #: GPUs beyond ``max_gpus`` that short smoke jobs (purpose "smoke", minutes long) may use, so that an engineer's
+    #: GPUs beyond ``max_gpus`` that short smoke jobs (purpose "smoke", minutes long) may use, so that a developer's
     #: smoke test never waits behind hours of training (infrastructure, V2; settable per backend in the run config)
     smoke_extra_gpus: int = 1
 

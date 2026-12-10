@@ -184,7 +184,7 @@ class Backend:
   node's store paths back (`_cost_model_ready`), and the models of nodes still waiting for a cost measurement are
   not moved. Logs, `metrics.jsonl` and `trusted_result.json` always stay local.
 - Reused checkpoints: a node may list earlier nodes in `checkpoints` (researcher proposal field, or added by the
-  engineer's answer; validated: a known node with a completed, scored training job). Every dry-run and training job of
+  developer's answer; validated: a known node with a completed, scored training job). Every dry-run and training job of
   the node first copies, outside the sandbox, the `model/` of each seed of each listed node to
   `$RSI_CHECKPOINTS/<node>/s<seed>/` with a `manifest.json` (node, seed, sel score, fidelity, path), and removes the
   copy after the candidate exits (success or failure): they are inputs, so a model the predict entry needs must be in
@@ -332,7 +332,7 @@ class LLMBackend: def call(self, req: LLMRequest) -> LLMResult
 5. supply: if pipeline nodes (proposed…ready) < `buffer.ready_target` and the budget can still pay one job:
    ours: `slots.allocate` (recorded as an `allocate` activity) → researcher → nodes; baseline: `baseline_agent`
    (triggered by a refill need or new results; its `stop` list kills nodes with cause `agent_stop`, its
-   `notes_append` goes to the notes file) → nodes. Then each pipeline node advances: engineer in its own worktree
+   `notes_append` goes to the notes file) → nodes. Then each pipeline node advances: developer in its own worktree
    (`runs/<id>/worktrees/<node>`, branch `node/<node>`; everything it did is squashed into ONE commit with fixed
    author/date, so a re-run after a crash reproduces the same sha) → reviewer (terse) → approved.
 6b. dispatch: dry-runs of approved candidates first (short; they unblock the pipeline), then cost measurements, then
@@ -341,7 +341,7 @@ class LLMBackend: def call(self, req: LLMRequest) -> LLMResult
    (§3); a refused in-flight node is finished with what it has.
 
 **Concurrency (LLM worker pool).** A tick never blocks on a model session. An LLM step builds its context and request
-on the main thread, `Router.begin` writes the intent (the engineer's worktree is hard-reset just before), and
+on the main thread, `Router.begin` writes the intent (the developer's worktree is hard-reset just before), and
 `Router.execute` runs on a bounded `ThreadPoolExecutor` (`options.llm_workers`, default 3; run config `options:`).
 Limits: at most `Driver.llm_cap()` calls in flight: `llm_workers`, raised by the number of free GPUs without a ready
 candidate up to `llm_workers_max` (default 6; computed once per tick); at most one per node (worktree safety), at most
@@ -406,11 +406,11 @@ check, so they may change on a restart.
 
 ### Token economy and proxy curves
 - Pre-implementation check (PACER runs): a new proposal first goes to the `prechecker` role (no tools, proposal text
-  and rules only); a rejection marks it invalid before any engineer session is spent. A failed check lets it through
+  and rules only); a rejection marks it invalid before any developer session is spent. A failed check lets it through
   (the code review after implementation still applies).
 - A family closed by a gate cancels the LLM sessions of its nodes still in flight (`Router.cancel` ->
   `ClaudeCLIBackend.cancel` kills the session's process group; the call ends with error kind `cancelled`).
-- Engineer sessions: at most 50 turns; the smoke test must finish within 5 minutes on the GPU-less workspace machine.
+- Developer sessions: at most 50 turns; the smoke test must finish within 5 minutes on the GPU-less workspace machine.
 - `task.yaml: metric.curve_comparable: false` declares that the learning curves candidates report are their own proxy,
   not on the evaluator's scale: no early-stop kills against the control's curve, and the potential of an unscored
   node is an empirical-Bayes prior (`potential.child_gain_prior`): the first parent's gain over its control plus the
@@ -429,10 +429,10 @@ subscription. `reserve_above_utilization`: past that
 share, when the API is not allowed (cap reached), wait for the reset instead of using the rest of the subscription
 (this pause is the router's own: it is not restored on restart, the router re-derives it from the replayed usage; a
 supervisor `note kind=llm_pause_cleared` lifts every pause logged before it);
-`inflight_headroom`: each subscription session still running counts as that much extra utilization (long engineer
+`inflight_headroom`: each subscription session still running counts as that much extra utilization (long developer
 sessions keep using the window after they start; scalar or per window like the threshold); `fallback_if_wait_over_s`: older rule (wait for
 short resets). A billing or auth error on the API parks it for `fallback_account_cooldown_s`. A rate-limit pause ends
-early for a role whose next call fits the API cap (checked per role, so a cheap review can go while an engineer
+early for a role whose next call fits the API cap (checked per role, so a cheap review can go while a developer
 session cannot), and the router's own reserve pause ends as soon as the subscription is no longer saturated (the
 in-flight sessions behind the headroom have finished; note `llm_pause_lifted`). Within a tick, reviews of implemented
 candidates (one call away from their GPU jobs) go before cards, the manager and new proposals. The API key reaches the CLI through a pipe fd; the child environment is
@@ -676,7 +676,7 @@ best eligible mean.
 Where Slurm priority is mostly queue age, reposting a stuck job resets its age. `_repost_stuck` therefore reposts a
 stuck job on the same backend only once: a job still pending there afterwards waits for jobs ahead in the queue. Moves
 to another backend with a free GPU are unchanged. The orchestrator process needs about 4 CPUs and 32 GB with three
-engineer smoke tests in parallel.
+developer smoke tests in parallel.
 
 ### Backend probe proven by a passed dry-run (11-10, infrastructure)
 `_probe_avoid` gives a backend without a proven job one train / dry-run job at a time. Only scored (train) jobs
@@ -689,7 +689,7 @@ under the old rule.
 Loop C's extensions (stage ladder and move limits, precheck, cards, extra seeds, tuning trials, revive, gates, the
 manager's final) are method differences. What was fixed is what broke or distorted the baseline itself:
 - Boosters: `_review_rules` allows them where the policy has no stage ladder (the single "main" phase allowed none,
-  so every TTA/post-processing candidate was rejected); reviewer/engineer wording refers to "allowed now".
+  so every TTA/post-processing candidate was rejected); reviewer/developer wording refers to "allowed now".
 - Feedback (`_baseline_feedback`): experiments that ended without a score with status, cause and reason; the previous
   round's refused proposals and ignored stops; GPU-h spent (`PC.spend_line`); the data rules and caps (`rules` field,
   same text as the reviewer's); checkpoints and `predicted_cost_multiple` explained; the metric direction in the

@@ -354,16 +354,16 @@ DRV_OUTCOME_WAITING = _Waiting()
 
 
 def test_agent_commands_get_thread_caps(tmp_path):
-    """dowser-A2m2: engineers' CPU smoke tests ran torch with one thread per core of the whole node (load 84 on the
+    """dowser-A2m2: developers' CPU smoke tests ran torch with one thread per core of the whole node (load 84 on the
     job's 4 CPUs); sessions that run commands now get OMP/MKL/OpenBLAS caps from this process's CPUs."""
     import os
     envs = []
-    eng = DR.engineer_fn()
+    eng = DR.developer_fn()
 
-    def engineer(req):
+    def developer(req):
         envs.append(dict(req.env))
         return eng(req)
-    env = Env(tmp_path, llm=DR.fake_llm(overrides={"engineer": engineer}))
+    env = Env(tmp_path, llm=DR.fake_llm(overrides={"developer": developer}))
     env.ticks(60)
     assert envs
     want = str(max(1, len(os.sched_getaffinity(0)) // max(1, env.driver._llm_workers_max())))
@@ -398,14 +398,14 @@ def test_incumbent_in_a_held_family_is_still_tuned_so_a_stop_can_pass(tmp_path, 
 def test_views_dossier_composition_invalid_evidence_and_runtime_notes(tmp_path):
     """dowser-A2m2 retrospective: memory/ views existed only after the run (the agents were told to read them); the
     plateau counts did not say how many candidates came from the current stage; no-op tuning trials and identical
-    seeds were read as ties; the engineer did not know that jobs also run on an older torch."""
+    seeds were read as ties; the developer did not know that jobs also run on an older torch."""
     prompts = []
-    eng = DR.engineer_fn()
+    eng = DR.developer_fn()
 
-    def engineer(req):
+    def developer(req):
         prompts.append(req.prompt)
         return eng(req)
-    env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round(TABLE), overrides={"engineer": engineer}),
+    env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round(TABLE), overrides={"developer": developer}),
               legacy_policy=False, task_overrides={"runtime_notes": "Runtime: backend B runs torch 2.1."})
     env.driver.run_forever(max_ticks=400)
     d, st = env.driver, env.state
@@ -458,10 +458,10 @@ def test_a_bug_found_by_the_audit_gets_a_repair_and_its_family_cannot_be_closed_
     assert d._impl_pending("no-such-family") is None
 
 
-def test_review_concerns_go_back_to_the_engineer_and_never_end_a_test(tmp_path):
+def test_review_concerns_go_back_to_the_developer_and_never_end_a_test(tmp_path):
     """Only a data-rule breach stops a candidate. dowser-A2m3b: a strict review sent a LoRA candidate back for an abort
     rule that needed a result that did not exist yet; with one repair the test was lost. Now a review "repair" goes
-    back to the engineer on the same node with the code in place, at most REVIEW_ROUNDS times; then the candidate runs
+    back to the developer on the same node with the code in place, at most REVIEW_ROUNDS times; then the candidate runs
     with the concern recorded, flagged in the dossier and audited if its result is not a clear gain."""
     seen, eng = [], []
 
@@ -472,19 +472,19 @@ def test_review_concerns_go_back_to_the_engineer_and_never_end_a_test(tmp_path):
         if len(set(seen)) == 2 and req.node_id == seen[-1] and seen.count(req.node_id) == 1:
             return DR.reply({"decision": "reject", "reason": "fits on val images"})
         return DR.reply({"decision": "approve", "reason": "ok"})
-    base_eng = DR.engineer_fn()
+    base_eng = DR.developer_fn()
 
-    def engineer(req):
+    def developer(req):
         eng.append((req.node_id, "Code review of your implementation" in req.prompt))
         return base_eng(req)
     env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round(TABLE), overrides={"reviewer": reviewer,
-                                                                             "engineer": engineer}),
+                                                                             "developer": developer}),
               legacy_policy=False)
     env.driver.run_forever(max_ticks=400)
     st, d = env.state, env.driver
     first = seen[0]
     n = st["nodes"][first]
-    # each round goes back to the engineer with the review; a round that leaves the code unchanged ends the rounds
+    # each round goes back to the developer with the review; a round that leaves the code unchanged ends the rounds
     rounds = len(n["review_notes"])
     assert 1 <= rounds <= d.REVIEW_ROUNDS and seen.count(first) in (rounds, rounds + 1)
     assert [fb for nid, fb in eng if nid == first] == [False] + [True] * rounds
@@ -525,10 +525,10 @@ def test_an_audit_repair_starts_from_the_code_it_fixes(tmp_path):
 def test_card_count_per_role(tmp_path):
     env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round(TABLE)), legacy_policy=False)
     d = env.driver
-    d.policy.setdefault("context", {})["k_cards"] = {"default": 12, "engineer": 4}
-    assert (d._k_cards("engineer"), d._k_cards("researcher")) == (4, 12)
+    d.policy.setdefault("context", {})["k_cards"] = {"default": 12, "developer": 4}
+    assert (d._k_cards("developer"), d._k_cards("researcher")) == (4, 12)
     d.policy["context"]["k_cards"] = 7
-    assert d._k_cards("engineer") == 7
+    assert d._k_cards("developer") == 7
 
 
 def test_sessions_without_bash_use_5_minute_caching():

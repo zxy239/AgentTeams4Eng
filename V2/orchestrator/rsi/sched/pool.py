@@ -374,7 +374,7 @@ class Pool:
         for key, j in list(run.state["jobs"].items()):
             nid, od = j.get("node_id"), j.get("outputs_dir")
             if not nid or not od or nid not in run.state["nodes"] or j.get("purpose") == "smoke":
-                continue          # a smoke job's curve is the engineer's, not the candidate's
+                continue          # a smoke job's curve is the developer's, not the candidate's
             n += self._ingest_job(run, key, nid, os.path.join(od, METRICS_FILE))
         return n
 

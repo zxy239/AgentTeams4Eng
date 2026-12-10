@@ -71,7 +71,7 @@ def cache_env(req, api: bool = False) -> dict[str, str]:
     """The request's env, plus 5-minute prompt caching for a session without Bash. The CLI writes its cache with a 1-hour
     lifetime by default, at 2x the input price (5 minutes: 1.25x); cache writes were most of the LLM cost of the DOWSER
     runs. A session without Bash makes its requests seconds apart, so 5 minutes loses nothing; a Bash session keeps the
-    default, because its smoke tests outlast 5 minutes (dowser-A2m2: 18% of the engineer's gaps, which would turn
+    default, because its smoke tests outlast 5 minutes (dowser-A2m2: 18% of the developer's gaps, which would turn
     cheap cache reads into rewrites)."""
     env = dict(req.env)
     if "Bash" not in req.allowed_tools:

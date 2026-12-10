@@ -27,7 +27,7 @@ llm:
     analyst:
       model: claude-opus-5-5
       effort: medium
-    engineer:
+    developer:
       model: claude-sonnet-5-5
       effort: medium
     reviewer:

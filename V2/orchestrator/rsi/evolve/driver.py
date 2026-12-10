@@ -22,7 +22,7 @@ Tick stages
                               each boundary; a control node is created for a fidelity that has none.
 5. ``_supply``               if the pipeline is below ``buffer.ready_target``: ours: ``allocate`` slot ->
                               researcher; baseline: baseline_agent (proposals, stops, notes). Then every pipeline
-                              node advances: engineer (own worktree, one commit) -> reviewer.
+                              node advances: developer (own worktree, one commit) -> reviewer.
 6b ``_dispatch``             dry-runs of approved candidates first (they unblock the pipeline), then cost
                               measurements, then pending seeds of in-flight nodes, then ready nodes (controls
                               first); every submission passes ``supervise.budget.check_submission`` and, for
@@ -32,13 +32,13 @@ LLM concurrency
 ---------------
 A tick never waits for a model session. ``_llm`` builds the request on the main thread, ``Router.begin`` writes the
 intent, and ``Router.execute`` runs on a bounded ``ThreadPoolExecutor`` (``options.llm_workers``, default 3, raised
-towards ``options.llm_workers_max`` while GPUs wait for candidates: ``Driver.llm_cap``); the step returns ``inflight``. At most one call per node is in flight (the engineer owns its worktree) and one per
+towards ``options.llm_workers_max`` while GPUs wait for candidates: ``Driver.llm_cap``); the step returns ``inflight``. At most one call per node is in flight (the developer owns its worktree) and one per
 round/phase key (attempt keys are sequential). Each tick, ``_harvest`` records finished calls in key order
 (``Router.finish``: llm_call events, activity_completed/failed — all events are emitted on the main thread, Run.emit
 is not thread-safe), and the stage that launched a call applies its result when it runs next and finds the recorded
 activity — exactly the resume path. A rate-limited outcome pauses new launches until ``retry_at`` (stored in a
 ``note kind=llm_rate_limited``, re-read on restart); auth errors stop supply (needs_human). A crash leaves the calls
-in flight as pending intents; the next process re-launches them under the same keys (the engineer's worktree is
+in flight as pending intents; the next process re-launches them under the same keys (the developer's worktree is
 hard-reset first). ``options.llm_sync=True`` runs every call inline in the tick (the pre-concurrency behaviour, used
 by the determinism and tick-by-tick tests and by ``rsi tick``). Run end and ``max_ticks`` drain in-flight calls
 (up to ``llm_drain_s``) so their results are recorded.
@@ -122,7 +122,7 @@ log = logging.getLogger("rsi.evolve.driver")
 TERMINAL = S.TERMINAL_NODE_STATUSES
 PIPELINE = ("proposed", "implementing", "implemented", "dryrun", "ready")
 IMPL_PENDING = "implementation evidence pending"
-ABORT_EXIT = 3   # a candidate's pre-registered abort rule ended its run (engineer contract: exit 3, "ABORT: <reason>")
+ABORT_EXIT = 3   # a candidate's pre-registered abort rule ended its run (developer contract: exit 3, "ABORT: <reason>")
 # failures of the environment before a job ran (submission, workspace, reviewer unavailable): revivable by the manager
 INFRA_CAUSES = ("submit", "workspace", "review_error")
 INFLIGHT = ("queued", "running")
@@ -213,7 +213,7 @@ _TAG_RE = re.compile(r"[^a-z0-9_-]+")
 
 def job_key(node_id: str, purpose: str, seed: int | None = None, retry: int = 0) -> str:
     """Deterministic job key: ``<node>:train:s<seed>[:r<retry>]``, ``<node>:dryrun[:r<retry>]``,
-    ``<node>:cost[:r<retry>]`` or ``<node>:smoke[:r<n>]`` (an engineer session's n-th smoke job)."""
+    ``<node>:cost[:r<retry>]`` or ``<node>:smoke[:r<n>]`` (a developer session's n-th smoke job)."""
     k = f"{node_id}:{purpose}"
     if seed is not None:
         k += f":s{int(seed)}"
@@ -618,7 +618,7 @@ class Driver:
                 "reserve_above_utilization": pol.reserve_above_utilization,
                 "api_usd_cap": round(r.api_cap(self.state), 2) if hasattr(r, "api_cap") else None,
                 "api_usd_spent": round(float(led.get("api_usd", 0.0)), 2),
-                "engineer_calls": int(((led["llm"].get("by_role") or {}).get("engineer") or {}).get("calls", 0))}
+                "developer_calls": int(((led["llm"].get("by_role") or {}).get("developer") or {}).get("calls", 0))}
         unset = [k for k in ("switch_at_utilization", "api_usd_cap") if not plan[k]]
         self._note("llm_budget_plan", **plan, **({"unset": unset} if unset else {}))
 
@@ -661,7 +661,7 @@ class Driver:
 
     @property
     def genesis(self) -> bool:
-        """the task package gives no seed program; the engineer writes the first program (the seed node) from the
+        """the task package gives no seed program; the developer writes the first program (the seed node) from the
         brief and the program contract, and it is the control from then on."""
         return not self.cfg.with_prior and "seed_program" not in self.task.spec
 
@@ -675,7 +675,7 @@ class Driver:
             d = Path(self.run.dir) / "genesis_seed"
             if not (d / "README.md").exists():
                 d.mkdir(parents=True, exist_ok=True)
-                (d / "README.md").write_text("Empty workspace: the engineer writes the first program of the task "
+                (d / "README.md").write_text("Empty workspace: the developer writes the first program of the task "
                                              "(see task.yaml: brief, contract).\n")
             return d
         return self.task.root / str(self.task.spec.get(key, "seed"))
@@ -867,7 +867,7 @@ class Driver:
             gen = self.genesis and kind == "seed"
             self.run.emit("node_created", {
                 "node_id": nid, "parents": [], "family": "seed", "kind": kind, "fidelity": fid,
-                "hypothesis": ("First program: method proposed by the researcher, written by the engineer (control)."
+                "hypothesis": ("First program: method proposed by the researcher, written by the developer (control)."
                                if gen else "Seed program of the task, unchanged (control)."),
                 "seeds": self._base_seed_list(control=True),
                 "created_by": f"driver:{kind}:{fid}"})
@@ -937,9 +937,9 @@ class Driver:
 
     def _genesis_step(self, nid: str) -> None:
         """V2 (``genesis``): the researcher proposes the first program, with no constraint on the method beyond the
-        task's brief and rules and the stage's moves; the engineer writes it, the reviewer checks it like any
+        task's brief and rules and the stage's moves; the developer writes it, the reviewer checks it like any
         candidate, then its dry-run and its training must pass. An attempt that ends without a score (no proposal,
-        engineer blocked, review invalid, dry-run or training failed) starts over with a new proposal that knows why,
+        developer blocked, review invalid, dry-run or training failed) starts over with a new proposal that knows why,
         up to ``GENESIS_TRIES`` attempts; then the run ends (``genesis_gave_up``)."""
         n = self.state["nodes"][nid]
         tries = self._genesis_tries(nid)
@@ -960,7 +960,7 @@ class Driver:
         if n["status"] == "proposed" and (n.get("proposal") or {}).get("attempt") != tries:
             self._genesis_proposal(nid, tries)
             return
-        if n["status"] in ("proposed", "implementing") and self.llm_ok("engineer"):
+        if n["status"] in ("proposed", "implementing") and self.llm_ok("developer"):
             self._implement(nid)
         n = self.state["nodes"][nid]
         if n["status"] == "implemented" and not self._review_approved(nid) and self.llm_ok("reviewer"):
@@ -978,7 +978,7 @@ class Driver:
         "proposal (unless asked below for more), with parents [] and no checkpoints. The method is yours to choose: whatever you judge most promising "
         "for the task's goal within the brief, its rules, the program contract and the current stage's moves. It "
         "becomes the control that every later candidate is compared against and the base the first proposals build "
-        "on, and the engineer writes it from scratch as one runnable program that must pass the smoke test, keeping "
+        "on, and the developer writes it from scratch as one runnable program that must pass the smoke test, keeping "
         "its settings in config.yaml. There are no results to diagnose: ground the proposal in the brief and your "
         "knowledge of this kind of problem, and state in the hypothesis the result you expect and what would show it "
         "wrong; `expected_gain_sigma` is 0 (there is nothing to gain over), `remedy_map` may be empty.")
@@ -1294,7 +1294,7 @@ class Driver:
         self._enforce_stop(nid)
 
     def _cancel_calls(self, nid: str) -> None:
-        """Cancel the LLM calls still working on a node (e.g. its engineer): before a decided kill (manager, baseline
+        """Cancel the LLM calls still working on a node (e.g. its developer): before a decided kill (manager, baseline
         agent)."""
         for key, t in list(self._inflight.items()):
             if t.node_id == nid and key not in self._cancel_sent and hasattr(self.router, "cancel"):
@@ -1609,7 +1609,7 @@ class Driver:
         return False
 
     def _enforce_stop(self, nid: str) -> None:
-        """A terminal node must have no active job: write the STOP file (graceful stop, see the engineer prompt) and
+        """A terminal node must have no active job: write the STOP file (graceful stop, see the developer prompt) and
         cancel. Re-issued after a restart, so a crash between the decision and the cancel is harmless. A cost
         measurement of a 'done' node is not cancelled (it is what the node is waiting for)."""
         done = self.state["nodes"][nid]["status"] == "done"
@@ -1633,13 +1633,13 @@ class Driver:
 
     # == smoke tests as jobs =====================================================================================
     def _serve_smoke(self) -> None:
-        """An engineer session's smoke tests run as jobs, never on the workspace machine (in a test run the
-        engineer trained on the orchestrator's CPU for an hour). Its ``rsi-smoke`` (``smoke_client.py``) copies the
+        """A developer session's smoke tests run as jobs, never on the workspace machine (in a test run the
+        developer trained on the orchestrator's CPU for an hour). Its ``rsi-smoke`` (``smoke_client.py``) copies the
         workspace to ``.smoke/jobs/<id>/src`` and writes ``request.json``; this submits the task's smoke command there
         (purpose ``smoke``: sandboxed like phase 1, no evaluator, so no score reaches the session), outputs in
         ``.smoke/jobs/<id>/out``, and keeps ``status.json`` current. The newest request of a node supersedes older
         ones; the smoke jobs of a node whose session has ended are cancelled. They are charged like every job."""
-        sessions = {t.node_id for t in self._inflight.values() if t.role == "engineer" and t.node_id}
+        sessions = {t.node_id for t in self._inflight.values() if t.role == "developer" and t.node_id}
         jobs = [j for j in self.state["jobs"].values() if j.get("purpose") == "smoke"]
         for j in jobs:
             if j["state"] in ACTIVE_JOB and j.get("node_id") not in sessions:
@@ -1730,7 +1730,7 @@ class Driver:
             log.warning("cannot write %s: %s", path, e)
 
     def _worktree_changed(self, wt: Path, base: str) -> bool:
-        """The worktree holds work beyond ``base``: commits on the node's branch (an engineer may commit before it
+        """The worktree holds work beyond ``base``: commits on the node's branch (a developer may commit before it
         answers) or uncommitted files besides ``.smoke``."""
         try:
             if self.ws.head(wt) not in (None, base):
@@ -1742,7 +1742,7 @@ class Driver:
                    for line in out.splitlines())
 
     def _install_smoke_client(self, workdir: Path) -> dict[str, str]:
-        """``.smoke/bin/rsi-smoke`` in an engineer's workspace (after its reset), and the session env that finds it."""
+        """``.smoke/bin/rsi-smoke`` in a developer's workspace (after its reset), and the session env that finds it."""
         bindir = workdir / SMOKE_DIR / "bin"
         bindir.mkdir(parents=True, exist_ok=True)
         dst = bindir / "rsi-smoke"
@@ -2420,7 +2420,7 @@ class Driver:
     REVIEW_ROUNDS = 2   # code-review feedback rounds on the same node before it runs with the concern recorded
 
     def _round_key(self, nid: str, role: str) -> str:
-        """Activity key of the engineer or reviewer step in the node's current review round (and revival: a revived
+        """Activity key of the developer or reviewer step in the node's current review round (and revival: a revived
         candidate gets fresh attempts at the step whose attempts the environment used up)."""
         r = len(self.state["nodes"][nid].get("review_notes") or [])
         v = int(self.state["nodes"][nid].get("infra_revives") or 0)
@@ -2464,7 +2464,7 @@ class Driver:
 
     def _job_env(self, nid: str, purpose: str, seed: int | None) -> list[str]:
         n = self.state["nodes"][nid]
-        lines = ['export RSI_OUTPUTS="$RSI_OUTPUTS_DIR"',  # name used by the engineer prompt and the seed programs
+        lines = ['export RSI_OUTPUTS="$RSI_OUTPUTS_DIR"',  # name used by the developer prompt and the seed programs
                  f"export RSI_SEED={'' if seed is None else int(seed)}",
                  f"export RSI_FIDELITY={shlex.quote(str(n.get('fidelity') or ''))}",
                  f"export RSI_PURPOSE={purpose}"]
@@ -3032,7 +3032,7 @@ class Driver:
         return list(n.get("checkpoints") or [])
 
     def checkpoint_sources(self, nid: str) -> list[dict]:
-        """Trained models a node reuses (``node_checkpoints``, from the proposal or the engineer): the latest
+        """Trained models a node reuses (``node_checkpoints``, from the proposal or the developer): the latest
         completed, scored training job of every seed of each listed node. [{node, seed, job, fidelity}]"""
         st = self.state
         out = []
@@ -3145,7 +3145,7 @@ class Driver:
         return lines
 
     def _checkpoint_text(self, nid: str) -> str:
-        """For the engineer / reviewer: what the jobs of this node will find in ``$RSI_CHECKPOINTS``."""
+        """For the developer / reviewer: what the jobs of this node will find in ``$RSI_CHECKPOINTS``."""
         srcs = self.checkpoint_sources(nid)
         if not srcs:
             return ""
@@ -3467,7 +3467,7 @@ class Driver:
             self._paused_until, self._self_paused = 0.0, False
             self._note("llm_pause_lifted", reason="the subscription is below its switch point again")
             return True
-        return self._fallback_ends_pause(role or "engineer")
+        return self._fallback_ends_pause(role or "developer")
 
     def _on_api(self, role: str | None) -> bool:
         """The role's next call goes to the API backend first (``router.api_roles``, within the API cap)."""
@@ -3480,7 +3480,7 @@ class Driver:
         except Exception:   # never let the probe stop the loop
             return False
 
-    def _fallback_ends_pause(self, role: str = "engineer") -> bool:
+    def _fallback_ends_pause(self, role: str = "developer") -> bool:
         """A subscription rate-limit pause ends early when the router would send the next call to the API anyway:
         the remaining wait exceeds ``fallback_if_wait_over_s`` and the fallback is usable now (key present, cap left,
         not parked after an account error). The next call is rejected by the subscription within seconds and the
@@ -3546,7 +3546,7 @@ class Driver:
         is re-launched under the same key, unless it is running on a worker thread of this process (``inflight``).
         Failed attempts move on to ``#n+1``; rate-limit and auth failures do not count towards ``max_attempts``.
 
-        Launching: ``build`` (context pack, prompt fields) and ``before_call`` (e.g. the engineer's worktree reset)
+        Launching: ``build`` (context pack, prompt fields) and ``before_call`` (e.g. the developer's worktree reset)
         run on the main thread, then ``Router.begin`` writes the intent. With ``llm_sync`` the call is executed and
         settled inline (``ok``/``failed``/``deferred``); otherwise it is handed to the worker pool and ``inflight``
         is returned — the result is recorded by ``_harvest`` and applied when the caller runs again.
@@ -3591,12 +3591,12 @@ class Driver:
                        dropped=len(pack.dropped))
         if before_call is not None:
             before_call()
-        if role == "engineer" and "Bash" in req.allowed_tools:   # its smoke tests run as jobs (_serve_smoke)
+        if role == "developer" and "Bash" in req.allowed_tools:   # its smoke tests run as jobs (_serve_smoke)
             req = replace(req, env={**req.env, **self._install_smoke_client(Path(workdir))})
-        if role == "engineer":
-            why = self._engineer_preflight(req, node_id)
-            if why:   # the session could not read its parent's code: an infrastructure fault, not the engineer's
-                self._note_once(("engineer_preflight", node_id, why[:80]), "engineer_preflight_failed",
+        if role == "developer":
+            why = self._developer_preflight(req, node_id)
+            if why:   # the session could not read its parent's code: an infrastructure fault, not the developer's
+                self._note_once(("developer_preflight", node_id, why[:80]), "developer_preflight_failed",
                                 node_id=node_id, reason=why[:300])
                 return Outcome("deferred", key=key, attempt=k, error=why)
         req = self.router.prepare(self.run, req, node_id=node_id)
@@ -3623,8 +3623,8 @@ class Driver:
         out += [b for b in (getattr(r, "apis", None) or {}).values() if b is not None and b not in out]
         return out
 
-    def _engineer_preflight(self, req, node_id: str | None) -> str | None:
-        """Before an engineer session: the worktree's git metadata exists and every parent's branch can be read from
+    def _developer_preflight(self, req, node_id: str | None) -> str | None:
+        """Before a developer session: the worktree's git metadata exists and every parent's branch can be read from
         it (``git log node/<parent>``), checked by each runtime adapter in use (``LLMBackend.preflight``)."""
         n = self.state["nodes"].get(node_id) or {}
         parents = [p for p in n.get("parents") or [] if p in self.state["nodes"]] or [None]
@@ -3706,7 +3706,7 @@ class Driver:
     def _session_threads(self) -> dict[str, str]:
         """Thread caps for an agent's commands: this process's CPUs shared by the most sessions that run at once.
         Without them every smoke test's torch/BLAS started one thread per core of the whole node (dowser-A2m2,
-        11-11: load 84 on the job's 4 CPUs with five CPU dry-runs; eight engineer sessions hit the 1-hour limit)."""
+        11-11: load 84 on the job's 4 CPUs with five CPU dry-runs; eight developer sessions hit the 1-hour limit)."""
         try:
             cpus = len(os.sched_getaffinity(0))
         except (AttributeError, OSError):
@@ -4867,7 +4867,7 @@ class Driver:
             if self.is_audit(nid):
                 continue          # an audit re-tests a closed family on purpose
             if self.node_busy(nid):
-                # stop the node's LLM session (e.g. an engineer still writing code for a closed direction)
+                # stop the node's LLM session (e.g. a developer still writing code for a closed direction)
                 for key, t in list(self._inflight.items()):
                     if t.node_id == nid and key not in self._cancel_sent and hasattr(self.router, "cancel"):
                         self._cancel_sent.add(key)
@@ -5372,7 +5372,7 @@ class Driver:
 
     def llm_supply_blocked(self) -> bool:
         """New candidates cannot come from the LLM pipeline now: the LLM is paused, or every allowed session is busy."""
-        return not self.llm_ok("engineer") or (not self.opts["llm_sync"] and len(self._inflight) >= self.llm_cap())
+        return not self.llm_ok("developer") or (not self.opts["llm_sync"] and len(self._inflight) >= self.llm_cap())
 
     def _idle_fill(self, roots: list[str], n_trials: int, extra: int) -> None:
         """GPUs would idle (free GPUs, no ready candidate, nothing on its way out of a dry-run) while the LLM pipeline
@@ -6006,7 +6006,7 @@ class Driver:
         return out, None
 
     def _checkpoint_wait(self, nid: str) -> bool:
-        """A proposal that reuses the model of a candidate still running waits for it (its engineer could not load
+        """A proposal that reuses the model of a candidate still running waits for it (its developer could not load
         what does not exist yet, and the run would fail as if the idea had). A dependency that ends without a trained
         model ends the proposal with cause ``dependency``: not evidence about its idea."""
         n = self.state["nodes"][nid]
@@ -6132,7 +6132,7 @@ class Driver:
     def _baseline_feedback(self, plan: dict) -> list[str]:
         """Why the agent's experiments ended without a score, and what its previous round could not do: the same
         facts the researcher of ours is given about rejections (dowser-A0: the agent never saw that reviews rejected
-        its candidates or that a family name was refused, and spent four engineer sessions on guessed causes)."""
+        its candidates or that a family name was refused, and spent four developer sessions on guessed causes)."""
         out = []
         for nid in plan.get("new_results") or []:
             n = self.state["nodes"].get(nid)
@@ -6236,7 +6236,7 @@ class Driver:
             self._note("stop_ignored", round=r, nodes=ignored[:20])
         return {**res, "stopped": stopped, "ignored": ignored[:20]}
 
-    # -- pipeline: engineer -> reviewer ----------------------------------------------------------------------------
+    # -- pipeline: developer -> reviewer ----------------------------------------------------------------------------
     def _advance_pipeline(self) -> None:
         for nid in self.node_ids():
             if not self.llm_ok("reviewer"):     # the cheapest step; each step below checks its own role
@@ -6271,7 +6271,7 @@ class Driver:
                     continue
             if n["status"] == "proposed" and self._checkpoint_wait(nid):
                 continue
-            if n["status"] in ("proposed", "implementing") and self.llm_ok("engineer"):
+            if n["status"] in ("proposed", "implementing") and self.llm_ok("developer"):
                 self._implement(nid)
             if n["status"] == "implemented" and self.llm_ok("reviewer"):
                 self._review(nid)
@@ -6410,7 +6410,7 @@ class Driver:
                 self._repair(nid, "an implementation audit", rec["finding"], rec["repair"])
 
     def _settle_source(self, nid: str, verdict: str, finding: str) -> bool:
-        """A repair whose engineer found nothing to change settles its source's audit (the source's result is evidence
+        """A repair whose developer found nothing to change settles its source's audit (the source's result is evidence
         after all) instead of leaving it "bug, not evidence" forever. Returns whether ``nid`` is a repair."""
         src = self.state["nodes"][nid].get("repair_of")
         if not src or src not in self.state["nodes"]:
@@ -6432,7 +6432,7 @@ class Driver:
 
     def _repair(self, nid: str, by: str, finding: str, change: str = "") -> bool:
         """One repair node for a candidate whose code did not test its proposal (found by the auditor or the reviewer,
-        or the engineer could not finish it): the same proposal plus the finding. A repair is not repaired again, and
+        or the developer could not finish it): the same proposal plus the finding. A repair is not repaired again, and
         only the ours arm with a manager (PACER or plain) repairs; returns whether a repair exists."""
         n = self.state["nodes"][nid]
         if not self.ours or not self.manager_on or n.get("repair_of") or n["kind"] not in ("proposal", "composition"):
@@ -6508,7 +6508,7 @@ class Driver:
     def _implement(self, nid: str) -> None:
         n = self.state["nodes"][nid]
         if self.node_busy(nid):
-            return   # the engineer session is still running in this worktree: do not touch it
+            return   # the developer session is still running in this worktree: do not touch it
         try:
             base = self.base_commit(nid)
             wt = self.ws.ensure_worktree(nid, base)
@@ -6521,11 +6521,11 @@ class Driver:
         prev = n.get("commit") if notes else None    # a review round fixes the node's own implementation in place
         # a session that was cut off (time limit, crash) or gave an unusable answer leaves its files; the next
         # attempt continues from them instead of a reset (a test run lost an hour of code to the reset)
-        att = self._attempts(self._round_key(nid, "engineer"))
+        att = self._attempts(self._round_key(nid, "developer"))
         resume = bool(att) and att[-1][1] in ("failed", "pending") and self._worktree_changed(wt, base)
 
         def build():
-            pack = self._pack("engineer", node_id=nid)
+            pack = self._pack("developer", node_id=nid)
             cmds = self.task.spec.get("commands") or {}
             contract = [str(self.task.spec.get(k) or "").strip() for k in ("contract", "runtime_notes")]
             proposal = self._proposal_text(nid)
@@ -6541,11 +6541,11 @@ class Driver:
             return {"task_brief": self._brief(), "contract": "\n\n".join(x for x in contract if x),
                     "node_id": nid, "proposal": proposal, "context": pack.text,
                     "smoke_cmd": cmds.get("smoke") or cmds.get("dryrun") or cmds["train"],
-                    **self._engineer_arm_text()}, pack
+                    **self._developer_arm_text()}, pack
 
         src = prev or self._repair_source(nid)
         try:
-            out = self._llm("engineer", self._round_key(nid, "engineer"), build, workdir=wt, node_id=nid,
+            out = self._llm("developer", self._round_key(nid, "developer"), build, workdir=wt, node_id=nid,
                             before_call=None if resume else (lambda: self.ws.reset(nid, base, files_from=src)))
         except GitError as e:
             self._set_status(nid, "failed", cause="workspace", reason=str(e))
@@ -6553,11 +6553,11 @@ class Driver:
         if out.waiting:
             return
         if out.status == "gave_up" and prev:
-            self._keep_reviewed(nid, prev, f"{notes[-1]} (the review round's engineer session gave up)")
+            self._keep_reviewed(nid, prev, f"{notes[-1]} (the review round's developer session gave up)")
             return
         if out.status == "gave_up":
-            self._set_status(nid, "failed", cause="engineer", reason=f"engineer gave up: {out.error}")
-            self._repair(nid, "the engineer session", f"it gave up ({str(out.error)[:200]}).")
+            self._set_status(nid, "failed", cause="developer", reason=f"developer gave up: {out.error}")
+            self._repair(nid, "the developer session", f"it gave up ({str(out.error)[:200]}).")
             return
         if out.high or n["status"] in TERMINAL:
             return
@@ -6568,8 +6568,8 @@ class Driver:
             if prev:   # a review round never leaves the node worse than its last implementation that passed
                 self._keep_reviewed(nid, prev, f"{notes[-1]} (not fixed: {reason})")
                 return
-            self._set_status(nid, "failed", cause="engineer_blocked", reason=reason)
-            self._repair(nid, "the engineer", f"it could not finish ({reason}).")
+            self._set_status(nid, "failed", cause="developer_blocked", reason=reason)
+            self._repair(nid, "the developer", f"it could not finish ({reason}).")
             return
         title = " ".join(str(s.get("commit_message") or (n.get("proposal") or {}).get("title", "")).split())[:200]
         try:
@@ -6581,10 +6581,10 @@ class Driver:
             self._keep_reviewed(nid, prev, f"{notes[-1]} (left unchanged: {str(s.get('notes', ''))[:200]})")
             return
         if sha == base or (src and not prev and self.ws.tree(sha) == self.ws.tree(src)):
-            self._set_status(nid, "failed", cause="no_change", reason="the engineer left no change in the workspace")
+            self._set_status(nid, "failed", cause="no_change", reason="the developer left no change in the workspace")
             if not self._settle_source(nid, "idea", f"its repair {nid} found nothing to change in the code: "
                                                     f"{str(s.get('notes', ''))[:300]}"):
-                self._repair(nid, "the engineer", "it left no change in the workspace.")
+                self._repair(nid, "the developer", "it left no change in the workspace.")
             return
         extra, bad = self._valid_checkpoints(s.get("checkpoints"))
         merged = list(dict.fromkeys(list(n.get("checkpoints") or []) + extra))
@@ -6599,16 +6599,16 @@ class Driver:
                                                "path": str(self.ws.worktree_path(nid))}})
         self._set_status(nid, "implemented", reason=title)
 
-    ENGINEER_TUNING = (' and declare the settings worth\n'
+    DEVELOPER_TUNING = (' and declare the settings worth\n'
                        '  tuning in `hp_space.yaml` as `<dotted.key>: {type: float|int|choice, low, high, log?, choices?, '
                        'stage?}` (use\n  `stage: inference` for decision thresholds and post-processing settings). The '
                        'tuning loop changes only those keys.')
 
-    def _engineer_arm_text(self) -> dict:
-        """The engineer's arm-specific lines: the tuning loop and curve-based early stopping exist only in ours (the
-        baseline arm has neither, so its engineer is not asked for an ``hp_space.yaml``)."""
+    def _developer_arm_text(self) -> dict:
+        """The developer's arm-specific lines: the tuning loop and curve-based early stopping exist only in ours (the
+        baseline arm has neither, so its developer is not asked for an ``hp_space.yaml``)."""
         if self.ours:
-            return {"tuning": self.ENGINEER_TUNING,   # (the plain-manager policy has no early stopping)
+            return {"tuning": self.DEVELOPER_TUNING,   # (the plain-manager policy has no early stopping)
                     "curve_use": "used only to decide early stopping" if "early_stop" in self.policy
                     else "used only as a record of its progress"}
         return {"tuning": ".", "curve_use": "shown to the research agent as the run's progress"}
@@ -6646,7 +6646,7 @@ class Driver:
                                                              not str(att[-1][2] or "").startswith(UNCOUNTED_ERRORS)))
 
     def _precheck(self, nid: str) -> bool:
-        """A cheap rule check of the proposal text before an engineer session is spent on it (no tools, no code).
+        """A cheap rule check of the proposal text before a developer session is spent on it (no tools, no code).
         Returns True when the proposal may go on. A failed or skipped check lets it through: the code review after
         implementation still applies."""
         n = self.state["nodes"][nid]
@@ -6702,7 +6702,7 @@ class Driver:
             return
         if s.get("decision") == "repair" and self.ours and self.manager_on:
             notes = list(n.get("review_notes") or [])
-            if len(notes) < self.REVIEW_ROUNDS:   # back to the engineer, same node, same code
+            if len(notes) < self.REVIEW_ROUNDS:   # back to the developer, same node, same code
                 self.run.emit("node_field", {"node_id": nid, "field": "review_notes", "value": notes + [reason]})
                 self._set_status(nid, "implementing", cause="review_feedback", reason=reason)
             else:

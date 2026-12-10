@@ -259,7 +259,7 @@ def test_a_session_reads_its_own_files_but_not_other_calls(world, tmp_path):
     st = tmp_path / "role.json"
     st.write_text(json.dumps({"permissions": {"allow": ["Read"], "deny": [
         f"Read(/{root})", f"Read(/{root}/**)", f"Read(/{world['task']}/eval/**)"]}}))
-    req = LLMRequest(key="k", role="engineer", prompt="p", workdir=str(world["ws"]), settings_path=str(st))
+    req = LLMRequest(key="k", role="developer", prompt="p", workdir=str(world["ws"]), settings_path=str(st))
     out = ClaudeCLIBackend._own_settings(req, root, tmp_path / "k-1-aaa.settings.json")
     deny = json.loads((tmp_path / "k-1-aaa.settings.json").read_text())["permissions"]["deny"]
     assert deny == [f"Read(/{world['task']}/eval/**)"] and out.settings_path.endswith("k-1-aaa.settings.json")
@@ -288,8 +288,8 @@ def test_emit_audit_idempotent_and_flags_node(world, tmp_path):
     run = Run(tmp_path / "r")
     run.emit("node_created", {"node_id": "n0001", "family": "f", "kind": "proposal"})
     f = _audit(world, _tc("Bash", command="printenv"), _tc("Bash", i=1, command="echo https://x.org"))
-    assert emit_audit(run, "n0001:engineer", f, node_id="n0001") is True
-    assert emit_audit(run, "n0001:engineer", f, node_id="n0001") is True
+    assert emit_audit(run, "n0001:developer", f, node_id="n0001") is True
+    assert emit_audit(run, "n0001:developer", f, node_id="n0001") is True
     assert len(run.state["audit"]) == 2
     assert {x["severity"] for x in run.state["nodes"]["n0001"]["flags"]} == {"high", "low"}
     assert emit_audit(run, "k2", [], node_id="n0001") is False

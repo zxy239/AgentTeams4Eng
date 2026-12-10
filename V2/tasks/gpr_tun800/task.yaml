@@ -70,7 +70,7 @@ fidelity:
 default_fidelity: full
 calibration: {sigma: 0.002}   # val SSIM units (prior guess)
 seeds: [0, 1, 2, 3, 4, 5]
-# seed_program: seed_noprior   # optional. Without it the researcher and engineer write the first program; set it to
+# seed_program: seed_noprior   # optional. Without it the researcher and developer write the first program; set it to
 #                               start every run of a comparison from the same program (as in the paper's runs).
 contract: |
   Hardware and software: every job runs on one NVIDIA A100 MIG 1g.10gb slice (10 GB, about 1/7 of an A100's

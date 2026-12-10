@@ -222,7 +222,7 @@ def test_prechecker_review_rounds_and_audit_repairs_run_in_plain(tmp_path):
                                                       overrides={"reviewer": reviewer, "auditor": auditor}))
     env.ticks(400)
     nodes = env.state["nodes"].values()
-    assert any(n.get("review_notes") for n in nodes)                     # repair -> back to the engineer
+    assert any(n.get("review_notes") for n in nodes)                     # repair -> back to the developer
     assert any(n.get("impl_audit", {}).get("verdict") == "bug" for n in nodes)
     assert any(n.get("repair_of") for n in nodes)                         # the auditor's bug got a repair node
 

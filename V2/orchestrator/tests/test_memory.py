@@ -391,7 +391,7 @@ def test_context_content_and_determinism(tmp_path):
 
 def test_context_scoped_rules(tmp_path):
     run = full_memory(tmp_path)
-    t = build_context(run, "engineer", family="aug", token_budget=100000).text
+    t = build_context(run, "developer", family="aug", token_budget=100000).text
     assert "**R1**" in t and "**R2**" in t and "**S1**" not in t  # S1 is scoped to proto only
     t = build_context(run, "strategist", token_budget=100000).text
     assert "**S1**" in t

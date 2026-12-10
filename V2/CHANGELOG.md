@@ -1,7 +1,6 @@
 # Changes in V2 (relative to V1, the version used for the paper's runs)
 
-The paper's runs, later test runs on a new PINN task and runs on another LLM runtime exposed the problems below. V2
-fixes them; the results reported in the paper come from V1.
+V2 improves and fixes the details of V1 listed below.
 
 ## 1. Extra seeds respect the checkpoints a candidate reuses
 
@@ -15,7 +14,7 @@ in the same way.
 - `driver._job_spec`: before a training job is submitted, its seed's inputs are checked. While a reused candidate
   still trains that seed, the job waits. When the reused candidate has finished without it, the seed is removed from
   the candidate before it runs (a candidate's last seed is kept and fails fast on its own start-up check).
-- Engineer prompt: a program checks at start-up, before any training, that every input the full run reads exists.
+- Developer prompt: a program checks at start-up, before any training, that every input the full run reads exists.
 - Reviewer prompt: code that checks an input only when it is loaded after training is sent back for repair.
 
 ## 2. Confirmation seeds in parallel, none for negligible gaps or at a plateau
@@ -55,7 +54,7 @@ the task itself.
 **Change.**
 - A task package no longer needs `seed_program`. Without it the workspace starts empty. The researcher proposes the
   first programs with no constraint on the method beyond the brief, the task rules and the program contract: up to
-  three at once (`GENESIS_PARALLEL`), each from a different method family. The engineer writes each one, the reviewer
+  three at once (`GENESIS_PARALLEL`), each from a different method family. The developer writes each one, the reviewer
   checks it like any other candidate, and it must pass its smoke test and dry run.
 - The first of them to be trained and scored becomes the seed node, the unchanged control of every fidelity
   (event `genesis_promoted`); the others continue as ordinary candidates. No other candidate is proposed, tuned or
@@ -115,7 +114,7 @@ to the framework, not to the task package.
   from 1.0 to 3.0, so only clearly failing jobs are stopped.
 - `driver._health_check`: a running job whose loss curve turns non-finite after finite values is stopped (cause
   `health`) and a repair node opens; it counts as evidence only if the repair fails the same way.
-- Prompts of the researcher, engineer and reviewer and the initial rules R6 and R7 state the same rules; the analyst's
+- Prompts of the researcher, developer and reviewer and the initial rules R6 and R7 state the same rules; the analyst's
   node summary shows each seed's training state.
 
 ## 8. Optional metric composer
@@ -140,7 +139,7 @@ declares no components.
 
 ## 9. Smoke tests run as cluster jobs; agent sessions run no computation
 
-**Problem.** An engineer session ran 10 to 14 minute training checks on the orchestrator's CPU node, was cut off after
+**Problem.** A developer session ran 10 to 14 minute training checks on the orchestrator's CPU node, was cut off after
 an hour, and its retry started from a reset workspace, losing the code.
 
 **Change.**
@@ -150,11 +149,11 @@ an hour, and its retry started from a reset workspace, losing the code.
   and log tail back. A newer request of the same node replaces a running one; the session's smoke jobs are cancelled
   when it ends. Smoke jobs count towards GPU-hours and budget.
 - Every Bash command of a session is capped at 2 minutes (`BASH_TIMEOUT_MS`), and `nest_shell` caps the CPU time of
-  every process a session starts (`RSI_SESSION_CPU_S`, default 150 s). The engineer prompt: edits, imports and small
+  every process a session starts (`RSI_SESSION_CPU_S`, default 150 s). The developer prompt: edits, imports and small
   function checks in the session; every run of the program through `rsi-smoke`.
 - Backends: smoke jobs may use `smoke_extra_gpus` (default 1) GPUs beyond `max_gpus`, so they never wait behind hours
   of training, and go only to backends whose outputs are on the local file system.
-- A failed engineer call (timeout, crash, unusable answer) with uncommitted changes in the workspace is resumed from
+- A failed developer call (timeout, crash, unusable answer) with uncommitted changes in the workspace is resumed from
   those files instead of a reset. A session whose output stream has not grown for `IDLE_TIMEOUT_S` (1200 s) is treated
   as stalled and retried.
 
@@ -194,13 +193,13 @@ format.
   `model_manifest.json`: every file under `model/` with its size and, where it can be read safely, tensor keys, shapes
   and types (safetensors headers, npz/npy without pickles, torch files with `weights_only=True`, so no candidate code
   runs). Best effort: it never fails the job.
-- `_checkpoint_text` gives each source node's branch and commit and its inventory, and tells the engineer to read the
-  saving code first (`git show node/<src>:<file>`); the engineer prompt says the same.
+- `_checkpoint_text` gives each source node's branch and commit and its inventory, and tells the developer to read the
+  saving code first (`git show node/<src>:<file>`); the developer prompt says the same.
 
 ## 13. Promotion conditions belong to the orchestrator
 
 **Problem.** A researcher wrote "promote only if it beats nX by 1 sigma" into `abort_rule`; the reviewer required
-every gate rule of the proposal in the code and sent candidates back, and the engineer invented files the framework
+every gate rule of the proposal in the code and sent candidates back, and the developer invented files the framework
 does not have.
 
 **Change.** Reviewer prompt: only rules the program can decide at runtime from what it has belong in the code;
@@ -221,10 +220,10 @@ round's `allocate` step.
 - The doubling of the re-ask interval (20 to 160 minutes) counts only manager decisions that produced no candidate
   before the next decision (`_empty_manager_calls`).
 
-## 16. What every LLM runtime adapter must provide, checked before an engineer session
+## 16. What every LLM runtime adapter must provide, checked before a developer session
 
 **Problem.** An adapter for another runtime gave its sessions no access to the worktree's git metadata and to the run
-directory's `jobs/`, `worktrees/` and `memory/`: the engineer could not read other nodes' branches and made its own
+directory's `jobs/`, `worktrees/` and `memory/`: the developer could not read other nodes' branches and made its own
 `.candidate-git`, which was committed into node branches, and the other roles could not read job logs or diagnostics.
 Its installation sat under a hidden path, so touching it was flagged by the audit.
 
@@ -232,9 +231,9 @@ Its installation sat under a hidden path, so touching it was flagged by the audi
 - `llm/base.py` documents the contract: write access to the workdir, a temp dir and the worktree's git metadata
   (`git_metadata_dirs`); read access to the run directory except its bookkeeping (`run_dir_readable`); the runtime's
   own installation outside the hidden paths or declared by `install_dirs()` (re-exposed, not audited).
-- Before an engineer session, each adapter in use runs `preflight()`: the git metadata exists and every parent's
+- Before a developer session, each adapter in use runs `preflight()`: the git metadata exists and every parent's
   branch can be read (`git log node/<parent>`); the Claude adapter also checks that the git metadata is not hidden.
-  A failed check defers the call and records `engineer_preflight_failed` (an infrastructure fault).
+  A failed check defers the call and records `developer_preflight_failed` (an infrastructure fault).
 - `workspace.commit_node` keeps nested git directories (an embedded repo's `.git`, `.candidate-git`, any directory
   with `HEAD` and `objects/`) out of node commits; an embedded repo's own files are committed as plain files.
 
@@ -256,6 +255,12 @@ score them, which it never does; nothing ran.
   as its own candidate (it may reuse the parent's checkpoint and only run inference).
 - The manager's dossier flags `allocate.empty_decisions_flag` (default 2) consecutive decisions that produced no
   candidate and asks for a different decision.
+
+## 19. The coding agent is called the developer
+
+**Change.** The role that writes and repairs the code, called `engineer` in V1, is called `developer` in V2: its
+prompt (`framework/prompts/developer.md`), its key in the run configs and policies, its events and its code paths. The
+paper uses the same name.
 
 ## Tests
 

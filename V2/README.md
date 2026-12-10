@@ -1,18 +1,42 @@
 # AgentTeams4Eng, version V2
 
-Version V2 of the framework: V1 (the version used for every run reported in the paper "Management-Driven AI Agent
-Teams for Accelerating Computational Engineering Research") plus fixes of problems that the paper's runs and later test runs exposed.
-The changes are listed in [CHANGELOG.md](CHANGELOG.md); the main ones:
+Version V2 of the framework improves and fixes some details of V1, the version used for every run reported in the
+paper "Management-Driven AI Agent Teams for Accelerating Computational Engineering Research". All changes are listed
+in [CHANGELOG.md](CHANGELOG.md); the important ones follow, with their item numbers in parentheses.
 
-- task packages no longer need a hand-written first program: the researcher proposes up to three first programs of
-  different method families, and the first one trained and scored becomes the control;
-- training sufficiency is the framework's job: every program trains to its own criterion and reports it, and results
-  cut short by the clock are not used as evidence for or against an idea;
-- agent sessions run no computation: the developer's smoke tests (role `engineer` in the code) run as cluster jobs (`rsi-smoke`);
-- confirmation seeds train in parallel, tuning no longer holds a stop, and an optional composer agent combines several
-  evaluation components into one decision score;
-- only the manager's gates admit or close a direction, a reused checkpoint is handed over with its saved format, and
-  every LLM runtime adapter has a stated contract, checked before each developer session.
+
+**Search and agents**
+- The framework writes the first program. Task packages no longer need a hand-written seed program: the researcher
+  proposes up to three first programs of different method families, and the first one trained and scored becomes the
+  control (4).
+- Multi-objective tasks. An optional composer agent combines the evaluation components a task declares into one
+  decision score, with a worst-of or weighted-sum rule in deterministic code, and may revise the rule a few times
+  during the run; every scored job is then re-scored. Off by default (8).
+- Training sufficiency is the framework's job. Every program trains to its own stated criterion and reports it;
+  results cut short by the clock or not converged are not used as evidence for or against an idea (7).
+- The coding agent is called the developer throughout, as in the paper (19).
+
+**Seeds and stopping**
+- Extra seeds respect the checkpoints a candidate reuses, so no seed is started that a reused parent never trained (1).
+- Confirmation seeds train in parallel, and none are spent on negligible gaps or on candidates below the incumbent at
+  a plateau (2).
+- The seed count is decided again after every new measurement of the seed noise (5).
+- Tuning no longer holds a stop decided by the manager (3).
+
+**Management**
+- Only the manager's gates admit or close a research direction; the strategist's status is a summary (11).
+- A manager decision made during a researcher round takes effect at once, and the re-ask interval grows only after
+  decisions that produced no candidate (14, 15).
+- A new gain forecaster is adopted only if it also ranks the cases no worse than the active one (6).
+- Trusted scores come only from submitted candidates, and consecutive empty manager decisions are flagged (18).
+
+**Code, checks and runtimes**
+- Agent sessions run no computation: the developer's smoke tests run as cluster jobs (`rsi-smoke`) (9).
+- Dry runs check the code path; a task can require that the evaluator can score the dry run (10).
+- A reused checkpoint is handed over with a manifest of its saved format (12).
+- Promotion conditions are decided by the orchestrator after scoring, not written into the program (13).
+- Every LLM runtime adapter has a stated contract, checked before each developer session (16).
+- A forked run can read the diagnostics of the jobs it inherited (17).
 
 All commands below run inside this folder; relative paths in the run configs and task packages are resolved against
 it.

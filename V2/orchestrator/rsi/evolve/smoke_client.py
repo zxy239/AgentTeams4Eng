@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""``rsi-smoke``: an engineer session's smoke test, run as a GPU job by the orchestrator.
+"""``rsi-smoke``: a developer session's smoke test, run as a GPU job by the orchestrator.
 
 The session machine runs no training, solver or program: ``rsi-smoke`` copies the workspace (without ``.git`` and
 ``.smoke``) to ``.smoke/jobs/<id>/src``, writes ``request.json`` and waits up to WAIT_S seconds; the orchestrator

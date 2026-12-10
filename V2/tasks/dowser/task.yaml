@@ -81,7 +81,7 @@ calibration: {sigma: 1.0}   # mIoU points on val. The seed programs are determin
 seeds: [0, 1, 2, 3, 4, 5]
 # The paper's runs are no-prior. seed_prior/ (the DOWSER method as a seed program) is used when the run config sets
 # with_prior: true.
-# seed_program: seed_noprior   # optional. Without it the researcher and engineer write the first program; set it to
+# seed_program: seed_noprior   # optional. Without it the researcher and developer write the first program; set it to
 #                               start every run of a comparison from the same program (as in the paper's runs).
 seed_program_prior: seed_prior
 contract: |
@@ -142,7 +142,7 @@ data_rules: >-
   (clustering, prototypes or thresholds estimated from it or from its own prediction, test-time training) is not. Do not look for or use any other annotation of this dataset, the original
   paper's code or text beyond the facts in the brief, or other copies of these images. No network access.
 
-# Shown to the engineer with the contract (infrastructure facts, not method advice).
+# Shown to the developer with the contract (infrastructure facts, not method advice).
 runtime_notes: >-
   Runtime: training and prediction jobs may run on different GPU types and software versions. Use only APIs that
   exist in torch 2.1, e.g. torch.cuda.amp.GradScaler / torch.cuda.amp.autocast rather than torch.amp.GradScaler.

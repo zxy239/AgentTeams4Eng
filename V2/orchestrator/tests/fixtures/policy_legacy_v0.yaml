@@ -34,7 +34,7 @@ phase_switch:
 
 
 context:
-  token_budget: {researcher: 40000, engineer: 30000, analyst: 8000, reviewer: 12000, strategist: 50000}
+  token_budget: {researcher: 40000, developer: 30000, analyst: 8000, reviewer: 12000, strategist: 50000}
   k_cards: 12
 
 inference_cost_cap: {explore: 5.0, final: 1.0}   # multiples of the human reference, end to end

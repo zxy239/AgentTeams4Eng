@@ -64,12 +64,12 @@ def test_finish_records_classified_errors_and_backend_bugs(tmp_path):
 
     def boom(req):
         raise RuntimeError("backend bug")
-    llm = FakeLLM({"researcher": [fake_error("rate_limit")], "engineer": boom}, name="subscription")
+    llm = FakeLLM({"researcher": [fake_error("rate_limit")], "developer": boom}, name="subscription")
     router = Router(llm, None, RouterPolicy(), sleep=lambda s: None)
     t = router.begin(run, router.prepare(run, _req("a")))
     with pytest.raises(RateLimited):
         router.finish(run, t, router.execute(t.req, Router.snapshot(run.state), buffer_ok=True))
-    t = router.begin(run, router.prepare(run, _req("b", role="engineer")))
+    t = router.begin(run, router.prepare(run, _req("b", role="developer")))
     out = router.execute(t.req, Router.snapshot(run.state), buffer_ok=True)
     assert out.exception is not None and not out.attempts
     with pytest.raises(RuntimeError):
@@ -138,30 +138,30 @@ def _q(req):
     return float(m.group(1)) if m else None
 
 
-def test_long_engineer_call_does_not_block_gpu_side(tmp_path):
-    """An engineer session that does not return (blocked on an Event) while the cluster keeps moving: early stop and
+def test_long_developer_call_does_not_block_gpu_side(tmp_path):
+    """A developer session that does not return (blocked on an Event) while the cluster keeps moving: early stop and
     new submissions happen during the call; the result is applied after it returns."""
     release, started = threading.Event(), threading.Event()
-    eng = DR.engineer_fn()
+    eng = DR.developer_fn()
 
-    def engineer(req):
+    def developer(req):
         if _q(req) == 0.61:
             started.set()
-            assert release.wait(timeout=60), "test never released the engineer"
+            assert release.wait(timeout=60), "test never released the developer"
         return eng(req)
-    llm = DR.fake_llm(quality=q_by_round({(1, 0): 0.30, (1, 1): 0.61}), overrides={"engineer": engineer})
+    llm = DR.fake_llm(quality=q_by_round({(1, 0): 0.30, (1, 1): 0.61}), overrides={"developer": developer})
     env = async_env(tmp_path, llm=llm, task_overrides=SMALL)
     try:
         assert tick_until(env, started.is_set)
         slow = next(t for t in env.driver._inflight.values()
-                    if t.role == "engineer" and _q_node(env, t.node_id) == 0.61)
+                    if t.role == "developer" and _q_node(env, t.node_id) == 0.61)
         seq0 = env.state["last_seq"]
         bad = next(nid for nid, n in env.state["nodes"].items() if n.get("created_by") == "round:1:p0")
         assert tick_until(env, lambda: env.state["nodes"][bad]["status"] == "killed", max_ticks=200)
         assert env.state["nodes"][bad]["stop_cause"] == "early_stop"
         assert slow.key in env.driver._inflight and not slow.future.done()      # still blocked
         submitted = [e for e in env.events("job_submitted") if e["seq"] > seq0]
-        assert submitted, "no job was dispatched while the engineer call was running"
+        assert submitted, "no job was dispatched while the developer call was running"
         assert env.state["nodes"][slow.node_id]["status"] == "implementing"
     finally:
         release.set()
@@ -219,17 +219,17 @@ def test_concurrency_cap_and_one_call_per_node(tmp_path):
 def test_self_imposed_or_cleared_pauses_are_not_restored_on_restart(tmp_path):
     env = async_env(tmp_path, llm=FakeLLM(DR.fake_script(quality=q_by_round(SMALL_Q))))
     far = env.clock() + 5 * 3600
-    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k1", "role": "engineer", "retry_at": far,
+    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k1", "role": "developer", "retry_at": far,
                           "self_imposed": True})
     env.driver.close()
     env.restart()
     assert env.driver._paused_until == 0.0           # the router re-derives its own reserve pause
-    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k2", "role": "engineer", "retry_at": far})
+    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k2", "role": "developer", "retry_at": far})
     env.run.emit("note", {"kind": "llm_pause_cleared", "by": "supervisor"})
     env.driver.close()
     env.restart()
     assert env.driver._paused_until == 0.0
-    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k3", "role": "engineer", "retry_at": far})
+    env.run.emit("note", {"kind": "llm_rate_limited", "key": "k3", "role": "developer", "retry_at": far})
     env.driver.close()
     env.restart()
     assert env.driver._paused_until == pytest.approx(far)   # a backend back-off after the clear still holds
@@ -501,7 +501,7 @@ def test_job_scripts_end_to_end_trusted_score_and_cost(tmp_path, monkeypatch):
     pybin.mkdir()
     (pybin / "python").symlink_to(sys.executable)
     job_env = dict(os.environ, PATH=f"{pybin}:{os.environ.get('PATH', '')}")
-    eng = DR.engineer_fn()
+    eng = DR.developer_fn()
 
     def cheat(req):
         out = eng(req)
@@ -512,7 +512,7 @@ def test_job_scripts_end_to_end_trusted_score_and_cost(tmp_path, monkeypatch):
                         "    open(_o.path.join(_o.environ['RSI_OUTPUTS'], _n), 'w').write(_j.dumps("
                         "{'split': 'val', 'metric': 'score', 'value': 0.99}))\n")
         return out
-    llm = DR.fake_llm(quality=q_by_round({(1, 0): 0.61, (1, 1): 0.61, (1, 2): 0.61}), overrides={"engineer": cheat})
+    llm = DR.fake_llm(quality=q_by_round({(1, 0): 0.61, (1, 1): 0.61, (1, 2): 0.61}), overrides={"developer": cheat})
     env = Env(tmp_path, task_overrides=SMALL, llm=llm)
     local = LocalBackend(env.cfg.run_id, env.clock, job_env)
     env.backend = local
@@ -743,12 +743,12 @@ def test_gpu_types_without_a100eq_factor_are_refused():
 
 def test_an_async_precheck_rejection_is_applied_when_its_result_is_read(tmp_path):
     """dowser-A2r3: with asynchronous LLM calls the prechecker's reject was recorded, but the next tick saw the check
-    as done and sent the proposal to the engineer; 5 rejected proposals were implemented and one became incumbent."""
+    as done and sent the proposal to the developer; 5 rejected proposals were implemented and one became incumbent."""
     def precheck(req):
         return DR.reply({"decision": "reject", "reason": "uses evaluation images for decisions"})
     env = async_env(tmp_path, llm=DR.fake_llm(overrides={"prechecker": precheck}), legacy_policy=False)
     props = lambda: [n for n in env.state["nodes"].values() if n["kind"] == "proposal"]
     assert tick_until(env, lambda: props() and all(n["status"] == "invalid" for n in props()), max_ticks=300)
     assert all(n["status_history"][-1]["cause"] == "precheck" for n in props())
-    assert not any(k.endswith(":engineer") for k in env.state["activities"])   # no engineer session was spent
+    assert not any(k.endswith(":developer") for k in env.state["activities"])   # no developer session was spent
     env.driver.close()

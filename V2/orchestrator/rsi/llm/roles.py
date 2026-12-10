@@ -62,9 +62,9 @@ DEFAULT_ROLES: dict[str, Role] = {
         ["diagnosis", "proposals"], {"diagnosis": _STR, "proposals": {"type": "array", "items": _PROPOSAL},
                                      "remedy_map": {"description": "optional array of {error, type, status: tested|"
                                                                    "weak|untested|outside_phase|ruled_out, evidence}"}})),
-    # engineer at medium effort (user 2026-11-08, to save tokens; it was 74% of the LLM cost of the DOWSER dev run):
+    # developer at medium effort (user 2026-11-08, to save tokens; it was 74% of the LLM cost of the DOWSER dev run):
     # the same for every arm of every case, so the comparison stays fair; the other roles keep the backend default
-    "engineer": Role("engineer", EDIT_TOOLS, max_turns=50, timeout_s=3600, effort="medium", output_schema=_obj(
+    "developer": Role("developer", EDIT_TOOLS, max_turns=50, timeout_s=3600, effort="medium", output_schema=_obj(
         ["status", "commit_message", "smoke_test"],
         {"status": {"type": "string", "enum": ["implemented", "blocked"]}, "commit_message": _STR,
          "files_changed": _STRS, "smoke_test": {"type": "string", "enum": ["passed", "failed"]}, "notes": _STR})),

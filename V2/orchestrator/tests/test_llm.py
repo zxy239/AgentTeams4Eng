@@ -224,7 +224,7 @@ def cli_env(tmp_path, monkeypatch):
 def _req(e, mode="fixture", fixture_name="success_text.jsonl", **kw):
     env = {"RSI_FAKE_LOG": str(e["log"]), "RSI_FAKE_MODE": mode, "RSI_FAKE_FIXTURE": str(FIX / fixture_name),
            "RSI_FAKE_CHILD": str(e["tmp"] / "child.pid")}
-    base = dict(key="n0001:engineer", role="engineer", prompt="Reply with exactly: OK", workdir=str(e["ws"]),
+    base = dict(key="n0001:developer", role="developer", prompt="Reply with exactly: OK", workdir=str(e["ws"]),
                 allowed_tools=["Read", "Glob"], settings_path=e["settings"], max_turns=7, run_dir=str(e["run_dir"]),
                 env=env)
     base.update(kw)
@@ -652,20 +652,20 @@ def test_role_render_strict(framework):
     with pytest.raises(TemplateError, match="identifier"):
         reg.render("analyst", node="x")
     with pytest.raises(TemplateError, match="not found"):
-        reg.render("engineer")
+        reg.render("developer")
     with pytest.raises(TemplateError):
         render_template("{x!r}", {"x": 1})
 
 
 def test_role_request_and_registry(framework):
-    assert set(DEFAULT_ROLES) == {"researcher", "engineer", "analyst", "reviewer", "strategist", "manager",
+    assert set(DEFAULT_ROLES) == {"researcher", "developer", "analyst", "reviewer", "strategist", "manager",
                                  "tuner", "prechecker", "baseline_agent", "auditor", "composer"}
     reg = RoleRegistry(framework, overrides={"researcher": {"max_turns": 5}})
     req = reg.request("researcher", key="n1:researcher", workdir="/w", fields={"task": "t", "context": "c"},
                       settings_path="/s.json", node_id="n1")
     assert req.max_turns == 5 and req.allowed_tools == ["Read", "Glob", "Grep"] and req.settings_path == "/s.json"
     assert req.output_schema["required"] == ["diagnosis", "proposals"] and req.timeout_s == 1800
-    assert "Bash" in reg.get("engineer").allowed_tools and "WebFetch" not in reg.get("engineer").allowed_tools
+    assert "Bash" in reg.get("developer").allowed_tools and "WebFetch" not in reg.get("developer").allowed_tools
     with pytest.raises(ValueError):
         RoleRegistry(framework, overrides={"researcher": {"bogus": 1}})
     with pytest.raises(SchemaDefinitionError):
@@ -811,26 +811,26 @@ def test_cli_gateway_url_and_model_names(tmp_path):
 
 
 def test_roles_routed_to_named_api_backends_with_their_own_caps(tmp_path):
-    """dowser-A2m3b: five roles on a gateway (weekly cap), the engineer on the official API (its own cap)."""
+    """dowser-A2m3b: five roles on a gateway (weekly cap), the developer on the official API (its own cap)."""
     prim = FakeLLM({}, name="subscription")
     gw = FakeLLM({"manager": [{"text": "gw", "cost_usd": 0.5}, {"text": "gw2", "cost_usd": 0.5}]}, name="api")
-    off = FakeLLM({"engineer": [{"text": "off", "cost_usd": 3.0}]}, name="api:official")
-    r = Router(prim, gw, RouterPolicy(api_roles={"manager": "api", "engineer": "api:official"},
+    off = FakeLLM({"developer": [{"text": "off", "cost_usd": 3.0}]}, name="api:official")
+    r = Router(prim, gw, RouterPolicy(api_roles={"manager": "api", "developer": "api:official"},
                                       api_caps={"api": 0.8, "api:official": 10.0}, est_cost_usd=0.1),
                apis={"api:official": off}, sleep=lambda s: None, clock=Clock())
     run = Run(tmp_path)
-    assert r.call(run, _rreq(key="e1", role="engineer"), buffer_ok=lambda: True).backend == "api:official"
+    assert r.call(run, _rreq(key="e1", role="developer"), buffer_ok=lambda: True).backend == "api:official"
     assert r.call(run, _rreq(key="m1", role="manager"), buffer_ok=lambda: True).backend == "api"
     led = run.state["ledger"]
     assert led["llm"]["by_backend"]["api:official"]["cost_usd"] == pytest.approx(3.0)
     assert not r.api_allowed(run.state, "manager")       # 0.5 + 0.1 estimate + 0.5 > its own cap 0.8 ... spent 0.5
-    assert r.api_allowed(run.state, "engineer")          # the official account's spend counts against its own cap
+    assert r.api_allowed(run.state, "developer")          # the official account's spend counts against its own cap
     assert r.api_backend("researcher") is None
 
 
 def test_api_bash_sessions_ask_for_one_hour_caching():
     from rsi.llm.claude_cli import cache_env
-    req = LLMRequest(key="k", role="engineer", prompt="p", workdir="/tmp", allowed_tools=["Bash", "Edit"])
+    req = LLMRequest(key="k", role="developer", prompt="p", workdir="/tmp", allowed_tools=["Bash", "Edit"])
     assert cache_env(req, api=True) == {"ENABLE_PROMPT_CACHING_1H": "1"} and cache_env(req) == {}
 
 

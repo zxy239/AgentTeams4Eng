@@ -1,6 +1,6 @@
 """V2 fixes: seeds and reused checkpoints, parallel confirmation seeds,
 tuning that stops paying, a stop that shows what it waits for, and a first program proposed by the researcher and
-written by the engineer."""
+written by the developer."""
 from pathlib import Path
 import yaml
 
@@ -85,7 +85,7 @@ def test_tuning_that_stops_paying_no_longer_holds_a_stop(tmp_path, monkeypatch):
     assert not d.tuning_settled(root)                # off without settle_after (V1 behaviour)
 
 
-def test_without_a_seed_program_the_researcher_proposes_and_the_engineer_writes_the_first_program(tmp_path):
+def test_without_a_seed_program_the_researcher_proposes_and_the_developer_writes_the_first_program(tmp_path):
     root = toy_task(tmp_path)
     spec = yaml.safe_load((root / "task.yaml").read_text())
     del spec["seed_program"]
@@ -163,7 +163,7 @@ def test_a_failed_first_program_starts_over_with_a_new_proposal(tmp_path):
     assert "genesis:1:researcher" in st["activities"] and n["proposal"]["attempt"] == 1
     # after GENESIS_TRIES attempts the run gives up (no control, no supply)
     d.run.emit("node_field", {"node_id": seed, "field": "infra_revives", "value": d.GENESIS_TRIES - 1})
-    d._set_status(seed, "failed", cause="engineer_blocked", reason="x")
+    d._set_status(seed, "failed", cause="developer_blocked", reason="x")
     d._genesis_step(seed)
     assert st["nodes"][seed]["status"] == "failed"
 
@@ -471,7 +471,7 @@ def test_a_smoke_test_runs_as_a_job_and_the_session_only_requests_and_reads_it(t
     assert SC.main([]) == 2                                   # requested, not served yet
     req = wt / ".smoke/jobs/1"
     assert (req / "src/main.py").exists() and not (req / "src/.smoke").exists()
-    d._inflight["x"] = SimpleNamespace(role="engineer", node_id="n0001")
+    d._inflight["x"] = SimpleNamespace(role="developer", node_id="n0001")
     d._serve_smoke()
     j = st["jobs"]["n0001:smoke"]
     assert j["purpose"] == "smoke" and j["outputs_dir"] == str(req / "out") and status(1)["state"] == "PENDING"
@@ -495,17 +495,17 @@ def test_a_smoke_test_runs_as_a_job_and_the_session_only_requests_and_reads_it(t
     assert CC.BASH_TIMEOUT_MS <= 120_000
 
 
-def test_an_engineer_session_that_is_cut_off_leaves_its_files_to_the_next_attempt(tmp_path):
+def test_an_developer_session_that_is_cut_off_leaves_its_files_to_the_next_attempt(tmp_path):
     from rsi.llm.base import LLMCallFailed
     seen = []
-    base = DR.engineer_fn()
+    base = DR.developer_fn()
 
-    def engineer(req):
+    def developer(req):
         wd = Path(req.workdir)
         if req.node_id == "n0001" and not seen:
             seen.append("cut")
             (wd / "partial.py").write_text("# an hour of work\n")
-            import subprocess    # an engineer may commit before it answers: the commit counts as its work too
+            import subprocess    # a developer may commit before it answers: the commit counts as its work too
             subprocess.run(["git", "add", "-A"], cwd=wd, check=True, capture_output=True)
             subprocess.run(["git", "-c", "user.email=e@x", "-c", "user.name=e", "commit", "-qm", "wip"], cwd=wd,
                            check=True, capture_output=True)
@@ -519,7 +519,7 @@ def test_an_engineer_session_that_is_cut_off_leaves_its_files_to_the_next_attemp
     spec = yaml.safe_load((root / "task.yaml").read_text())
     del spec["seed_program"]
     (root / "task.yaml").write_text(yaml.safe_dump(spec, sort_keys=False))
-    env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round({(1, 0): 0.65}), overrides={"engineer": engineer}))
+    env = Env(tmp_path, llm=DR.fake_llm(quality=q_by_round({(1, 0): 0.65}), overrides={"developer": developer}))
     env.ticks(40)
     assert seen[:2] == ["cut", (True, True, True)]
 
@@ -672,7 +672,7 @@ def test_repeated_decisions_without_candidates_are_flagged_in_the_dossier(tmp_pa
         assert "never scored" in (Path(env.cfg.framework_root) / p).read_text()
 
 
-def test_training_jobs_record_the_saved_model_format_and_the_engineer_sees_it(tmp_path, monkeypatch):
+def test_training_jobs_record_the_saved_model_format_and_the_developer_sees_it(tmp_path, monkeypatch):
     import importlib.util
     import json
     import struct
@@ -707,7 +707,7 @@ def test_training_jobs_record_the_saved_model_format_and_the_engineer_sees_it(tm
     del st["nodes"]["n0009"]
     assert "model_manifest.py" in d._two_phase_command(seed, "train", 0, "true", gpu="any")
     assert "model_manifest.py" not in d._two_phase_command(seed, "dryrun", None, "true", gpu="any")
-    eng = (Path(env.cfg.framework_root) / "prompts" / "engineer.md").read_text()
+    eng = (Path(env.cfg.framework_root) / "prompts" / "developer.md").read_text()
     assert "git show node/<src>:<file>" in eng
 
 
@@ -765,7 +765,7 @@ def test_the_claude_adapter_preflight_rejects_hidden_git_metadata(tmp_path):
     settings = tmp_path / "settings.json"
     settings.write_text(json.dumps({"permissions": {"deny": [f"Read(/{tmp_path / 'ws'})"]}}))
     b = ClaudeCLIBackend()
-    req = LLMRequest(role="engineer", prompt="x", key="k", workdir=str(wt), settings_path=str(settings))
+    req = LLMRequest(role="developer", prompt="x", key="k", workdir=str(wt), settings_path=str(settings))
     assert "is hidden from the session" in b.preflight(req, parent_branch=ws.branch("n1"))
     settings.write_text(json.dumps({"permissions": {"deny": []}}))
     assert b.preflight(req, parent_branch=ws.branch("n1")) is None

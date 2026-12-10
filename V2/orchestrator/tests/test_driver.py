@@ -254,7 +254,7 @@ def test_baseline_end_to_end(tmp_path):
     assert nodes[bad]["status"] == "killed" and nodes[bad]["stop_cause"] == "agent_stop"
     assert not any(n["stop_cause"] == "early_stop" for n in nodes.values())
     assert all(len(n["seeds"]) == 1 for n in nodes.values()) and not env.notes("promote")
-    # same engineer/reviewer/dry-run pipeline
+    # same developer/reviewer/dry-run pipeline
     done = [nid for nid, n in nodes.items() if n["kind"] == "proposal" and n["status"] == "done"]
     assert done and history(st, done[0])[:5] == ["proposed", "implementing", "implemented", "dryrun", "ready"]
     # notes grow; no structured memory
@@ -264,7 +264,7 @@ def test_baseline_end_to_end(tmp_path):
     assert not st["memory"]["notebook"]
     assert [p["phase"] for p in st["phase_history"]] == ["main"]
     roles = {e["data"]["role"] for e in env.events("llm_call")}
-    assert roles == {"baseline_agent", "engineer", "reviewer"}
+    assert roles == {"baseline_agent", "developer", "reviewer"}
     env.run.verify()
     assert M.audit_memory(env.run) == []
 
@@ -275,7 +275,7 @@ SMALL_Q = {(1, 0): 0.30, (1, 1): 0.61, (2, 0): 0.70}
 
 
 def counted_llm(calls: Counter, crash_keys=(), fired=None):
-    """Fake LLM counting calls per key; for keys in ``crash_keys`` the first call does its work (the engineer edits
+    """Fake LLM counting calls per key; for keys in ``crash_keys`` the first call does its work (the developer edits
     the worktree) and then the orchestrator 'dies' before the result is recorded."""
     fired = set() if fired is None else fired
 
@@ -350,7 +350,7 @@ def test_crash_resume_matches_reference(tmp_path, reference, points):
 
 def test_crash_inside_llm_activity_repeats_only_that_call(tmp_path, reference):
     calls = Counter()
-    keys = {"n0002:engineer", "round:1:researcher", "n0001:analyst", "phase:1:strategist"}
+    keys = {"n0002:developer", "round:1:researcher", "n0001:analyst", "phase:1:strategist"}
     env = Env(tmp_path, task_overrides=SMALL, llm=counted_llm(calls, crash_keys=keys))
     reason, restarts = drive_with_crashes(env)
     assert restarts == len(keys)
@@ -476,14 +476,14 @@ def test_auth_error_stops_supply_and_needs_human(tmp_path):
 
 
 # -- audit, budget, stop ---------------------------------------------------------------------------------------------
-def test_engineer_touching_hidden_path_invalidates_node(tmp_path):
+def test_developer_touching_hidden_path_invalidates_node(tmp_path):
     hidden = str(tmp_path / "tasks" / "toy" / "eval" / "labels.txt")
 
     def calls(req):
         if req.node_id == "n0002":
             return [{"id": "t1", "name": "Read", "input": {"file_path": hidden}}]
         return []
-    llm = DR.fake_llm(quality=q_by_round(SMALL_Q), overrides={"engineer": DR.engineer_fn(tool_calls=calls)})
+    llm = DR.fake_llm(quality=q_by_round(SMALL_Q), overrides={"developer": DR.developer_fn(tool_calls=calls)})
     env = Env(tmp_path, llm=llm, task_overrides=SMALL)
     env.ticks(12)
     st = env.state
@@ -535,18 +535,18 @@ def test_restart_with_different_config_is_refused(tmp_path):
 # -- failure paths ---------------------------------------------------------------------------------------------------
 def test_infrastructure_and_role_failures(tmp_path):
     """LOST job -> one resubmission; failed training / dry-run -> failed node; reviewer reject -> invalid;
-    engineer blocked -> failed; all of them still get a ('failed') card."""
-    def engineer(req):
+    developer blocked -> failed; all of them still get a ('failed') card."""
+    def developer(req):
         if req.node_id == "n0004":
             return DR.reply({"status": "blocked", "commit_message": "-", "smoke_test": "failed",
                              "notes": "cannot implement"})
-        return DR.engineer_fn()(req)
+        return DR.developer_fn()(req)
 
     def reviewer(req):
         if "change_n0005" in req.prompt:
             return DR.reply({"decision": "reject", "reason": "reads evaluation labels"})
         return DR.reviewer_fn(req)
-    llm = DR.fake_llm(quality=q_by_round(SMALL_Q), overrides={"engineer": engineer, "reviewer": reviewer})
+    llm = DR.fake_llm(quality=q_by_round(SMALL_Q), overrides={"developer": developer, "reviewer": reviewer})
     env = Env(tmp_path, llm=llm, task_overrides={"budget": {"gpu_h_a100eq": 4.0, "job_time_cap_min": 120}},
               backend_kw={"failures": {"n0001:train:s0": "LOST", "n0002:dryrun": "FAILED",
                                        "n0003:train:s0": "FAILED", "n0003:train:s1": "FAILED"}},
@@ -559,7 +559,7 @@ def test_infrastructure_and_role_failures(tmp_path):
     assert len(PH.seed_values(st, "n0001")) == 2
     assert (n["n0002"]["status"], n["n0002"]["stop_cause"]) == ("failed", "dryrun")
     assert (n["n0003"]["status"], n["n0003"]["stop_cause"]) == ("failed", "train_failed")
-    assert (n["n0004"]["status"], n["n0004"]["stop_cause"]) == ("failed", "engineer_blocked")
+    assert (n["n0004"]["status"], n["n0004"]["stop_cause"]) == ("failed", "developer_blocked")
     assert (n["n0005"]["status"], n["n0005"]["stop_cause"]) == ("invalid", "review")
     for nid in ("n0002", "n0003", "n0004", "n0005"):
         assert M.latest(env.run, "card", f"card-{nid}").verdict == "failed"
@@ -967,14 +967,14 @@ def test_router_reserve_pause_lifts_once_the_subscription_is_below_its_switch_po
     r = R()
     d.router = r
     from rsi.llm.base import RateLimited
-    d._llm_error("k1", "engineer", 1, RateLimited("reserve", retry_at=d.clock() + 3600, delay_s=3600,
+    d._llm_error("k1", "developer", 1, RateLimited("reserve", retry_at=d.clock() + 3600, delay_s=3600,
                                                   self_imposed=True))
     d._llm_blocked_tick = False
     assert d._self_paused and not d.llm_ok("reviewer")
     r.saturated = False
     assert d.llm_ok("reviewer") and env.notes("llm_pause_lifted")
     # a backend rate limit is not lifted by the router's own reading
-    d._llm_error("k2", "engineer", 1, RateLimited("429", retry_at=d.clock() + 3600, delay_s=3600))
+    d._llm_error("k2", "developer", 1, RateLimited("429", retry_at=d.clock() + 3600, delay_s=3600))
     d._llm_blocked_tick = False
     assert not d._self_paused and not d.llm_ok("reviewer")
 
@@ -1101,7 +1101,7 @@ def test_budget_plan_note_and_suspect_result_flag(tmp_path):
 
 
 def test_smoke_outputs_are_never_committed(tmp_path):
-    """The engineer session's $RSI_OUTPUTS is <worktree>/.smoke/out: stand-in models and masks stay out of the node."""
+    """The developer session's $RSI_OUTPUTS is <worktree>/.smoke/out: stand-in models and masks stay out of the node."""
     from rsi.evolve.workspace import SMOKE_DIR, Workspace
     seed = tmp_path / "seed"
     seed.mkdir()

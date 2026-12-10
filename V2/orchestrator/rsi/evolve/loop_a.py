@@ -9,7 +9,7 @@ A composition (a candidate's code) declares its tunable settings in ``hp_space.y
     proto.topk_fg: {type: choice, choices: [8, 16, 32, 64]}
 
 A *tune* node is the composition's commit plus a patch of ``config.yaml`` (dotted keys, values inside the space). The
-orchestrator applies the patch and commits it itself (no engineer call). Each tuned composition gets the same number
+orchestrator applies the patch and commits it itself (no developer call). Each tuned composition gets the same number
 of trials (``loop_a.trials_per_composition``), alternating between a seeded random sample of the space and the LLM
 tuner, which reads the learning curves and earlier trials and proposes the next patch (sequentially, one at a time).
 """

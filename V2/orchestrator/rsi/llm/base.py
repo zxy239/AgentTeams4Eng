@@ -98,7 +98,7 @@ class LLMBackend:
     left its agents unable to read other nodes' branches, job logs and diagnostics):
 
     - write access to ``req.workdir``, a per-call temp dir and the worktree's git metadata (``git_metadata_dirs``):
-      the engineer commits and reads other nodes' branches (``git log node/<parent>``, ``git show node/<src>:<file>``);
+      the developer commits and reads other nodes' branches (``git log node/<parent>``, ``git show node/<src>:<file>``);
     - read access to the run directory except its bookkeeping (``run_dir_readable``): ``jobs/`` (logs,
       diagnostics), ``worktrees/``, ``memory/``;
     - nothing under ``req.settings_path``'s deny rules (the hidden paths);

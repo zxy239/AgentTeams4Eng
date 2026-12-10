@@ -15,7 +15,7 @@
 # Running experiments
 {running}
 
-Decide this round's actions. You may propose new experiments (each is implemented by an engineer and trained by the
+Decide this round's actions. You may propose new experiments (each is implemented by a developer and trained by the
 system), stop unfinished experiments (in preparation, queued or running), and append a reflection to your notes.
 - `predicted_cost_multiple`: the experiment's inference cost, end to end, as a multiple of the human reference.
 - To reuse trained models of earlier experiments (ensembles, distillation, warm starts, re-scoring), list those node ids

@@ -3,11 +3,11 @@
 Layout::
 
     runs/<id>/workspace/            main repository; branch ``main`` holds the seed program (one commit)
-    runs/<id>/worktrees/<node_id>/  git worktree of branch ``node/<node_id>`` (the engineer's working directory,
+    runs/<id>/worktrees/<node_id>/  git worktree of branch ``node/<node_id>`` (the developer's working directory,
                                     and the working directory of the node's jobs)
 
 Each implemented candidate is exactly ONE commit on its own branch, whose parent is the base commit (the first
-parent node's commit, or the seed commit). Whatever the engineer did (edits, its own commits), ``commit_node``
+parent node's commit, or the seed commit). Whatever the developer did (edits, its own commits), ``commit_node``
 squashes it into that single commit.
 
 Determinism and crash safety: author, committer and dates are fixed by the caller (the date comes from State), so the
@@ -23,7 +23,7 @@ import subprocess
 from pathlib import Path
 
 MAIN_BRANCH = "main"
-SMOKE_DIR = ".smoke"                     # the engineer's smoke-test outputs (session $RSI_OUTPUTS); never committed
+SMOKE_DIR = ".smoke"                     # the developer's smoke-test outputs (session $RSI_OUTPUTS); never committed
 AUTHOR = ("rsi-orchestrator", "rsi@localhost")
 _IGNORE_SEED = shutil.ignore_patterns(".git", "__pycache__", "*.pyc")
 

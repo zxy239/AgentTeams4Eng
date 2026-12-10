@@ -81,7 +81,12 @@ do not share files, so one folder can be copied or run on its own.
 | version | folder | status |
 |---|---|---|
 | V1 | [`V1/`](V1) | frozen; the version used for every run reported in the paper |
-| V2 | [`V2/`](V2) | V1 plus fixes from the paper's runs and later test runs; the agents also write the first program ([changes](V2/CHANGELOG.md)) |
+| V2 | [`V2/`](V2) | improves some details of V1 ([changes](V2/CHANGELOG.md)) |
+
+V2 improves and fixes some details of V1. The agents now write the first program themselves, every program trains to
+its own convergence criterion, an optional composer agent turns several objectives into one decision score for
+multi-objective tasks, confirmation seeds train in parallel, code tests run as cluster jobs, and the coding agent is
+called the developer throughout.
 
 Later versions are added as new folders; earlier folders stay unchanged. To download only one version:
 

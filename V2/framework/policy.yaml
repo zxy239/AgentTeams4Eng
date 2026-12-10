@@ -103,10 +103,10 @@ memory:
   review_every: 20          # finished candidates between periodic strategist memory reviews
 
 context:
-  token_budget: {researcher: 40000, engineer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
-  # cards per role; engineer and analyst work on one node, so the cards of the focus family and its ancestors
-  # (ranked first) are enough (dowser-A2m2: 12 cards were ~5k of an engineer's 17k-token prompt)
-  k_cards: {default: 12, engineer: 4, analyst: 4}
+  token_budget: {researcher: 40000, developer: 30000, analyst: 16000, reviewer: 12000, strategist: 50000, manager: 40000, tuner: 20000}
+  # cards per role; developer and analyst work on one node, so the cards of the focus family and its ancestors
+  # (ranked first) are enough (dowser-A2m2: 12 cards were ~5k of a developer's 17k-token prompt)
+  k_cards: {default: 12, developer: 4, analyst: 4}
 
 inference_cost_cap: {explore: 5.0, final: 1.0}   # multiples of the human reference, end to end
 

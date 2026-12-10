@@ -117,7 +117,7 @@ fidelity:
 default_fidelity: full
 calibration: {sigma: 0.03}   # score units (prior guess)
 seeds: [0, 1, 2, 3, 4, 5]
-# seed_program: seed_noprior   # optional. Without it the researcher and engineer write the first program; set it to
+# seed_program: seed_noprior   # optional. Without it the researcher and developer write the first program; set it to
 #                               start every run of a comparison from the same program (as in the paper's runs).
 contract: |
   Hardware and software: a job runs on one GPU (an NVIDIA A100 80GB, an A100 MIG 1g.10gb slice of 10 GB, or a

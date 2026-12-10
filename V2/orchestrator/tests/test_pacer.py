@@ -203,7 +203,7 @@ def test_precheck_rejects_before_implementation(tmp_path):
         env.clock.advance(env.cfg.poll_s)
     props = [n for n in env.state["nodes"].values() if n["kind"] == "proposal"]
     assert props and all(n["status"] == "invalid" and n["status_history"][-1]["cause"] == "precheck" for n in props)
-    assert not any(k.endswith(":engineer") for k in env.state["activities"])   # no engineer session was spent
+    assert not any(k.endswith(":developer") for k in env.state["activities"])   # no developer session was spent
 
 
 def test_potential_uses_real_scores_when_curves_are_proxies(tmp_path):

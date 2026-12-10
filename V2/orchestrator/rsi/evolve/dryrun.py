@@ -7,7 +7,7 @@ answer, and two runs with the same configuration produce identical event logs.
 * researcher: answers the allocation request in the prompt ("Free slots: up to N ...", one line per family) with N
   proposals (one for the first program of a run without a seed program); the candidate's quality is ``quality(round, i, family)`` and travels in the proposal's ``targets`` field
   as ``q=<value>``; a two-entry ``remedy_map`` (one ``weak``, one ``untested``) exercises its persistence.
-* engineer: writes ``quality.txt`` (the q value) and ``change_<node>.py`` in its working directory (the node's
+* developer: writes ``quality.txt`` (the q value) and ``change_<node>.py`` in its working directory (the node's
   worktree) and reports success. ``FakeBackend(curve_fn=quality_curve)`` reads ``quality.txt`` from the job's
   working directory, so the code a node commits decides its learning curve.
 * cluster: ``TrustedFakeBackend`` also plays the trusted half of each job script: a completed train/dry-run job gets
@@ -91,7 +91,7 @@ def researcher_fn(quality: Callable[[int, int, str], float] = default_quality) -
     return fn
 
 
-def engineer_fn(tool_calls: Callable[[Any], list] | None = None) -> Callable:
+def developer_fn(tool_calls: Callable[[Any], list] | None = None) -> Callable:
     def fn(req) -> Any:
         m = _Q_RE.search(req.prompt)
         q = m.group(1) if m else "0.6"
@@ -246,7 +246,7 @@ def composer_fn(req) -> str:
 def fake_script(*, quality: Callable[[int, int, str], float] = default_quality,
                 overrides: dict[str, Callable] | None = None) -> dict[str, Callable]:
     script: dict[str, Callable] = {
-        "researcher": researcher_fn(quality), "engineer": engineer_fn(), "reviewer": reviewer_fn,
+        "researcher": researcher_fn(quality), "developer": developer_fn(), "reviewer": reviewer_fn,
         "analyst": analyst_fn, "strategist": strategist_fn, "manager": manager_fn,
         "tuner": tuner_fn, "prechecker": reviewer_fn, "baseline_agent": baseline_fn(quality),
         "auditor": auditor_fn, "composer": composer_fn}
