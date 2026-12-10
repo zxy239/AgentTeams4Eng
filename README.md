@@ -1,7 +1,7 @@
-# Automating Computational Engineering Research with AI Agent Teams
+# Management-Driven AI Agent Teams for Accelerating Computational Engineering Research
 
 This repository contains the official implementation for the paper:
-**"Automating Computational Engineering Research with AI Agent Teams."**
+**"Management-Driven AI Agent Teams for Accelerating Computational Engineering Research."**
 
 All results reported in the paper were obtained with **version V1** of the framework, in the folder [`V1/`](V1).
 
@@ -11,7 +11,7 @@ All results reported in the paper were obtained with **version V1** of the frame
 
 Many computational engineering problems require integrating domain knowledge, physical principles, sensing and
 machine learning. This framework lets a team of large language model (LLM) agents carry out such research by
-themselves. A human defines only the task package (the task description, the objective, the evaluation metric and the
+themselves. A human engineer defines only the task package (the task description, the objective, the evaluation metric and the
 data partition); the agents propose, implement, review and test methods, and a manager decides how the compute is
 spent. The framework never sees the expert methods it is compared with.
 
@@ -26,15 +26,15 @@ spent. The framework never sees the expert methods it is compared with.
 
 ### How it works
 
-- **Task package.** The human writes the brief: goal and metric, data partition, task description and constraints
+- **Task package.** The human engineer writes the brief: goal and metric, data partition, task description and constraints
   (for example a limit on inference cost). The package also holds the program contract, the data rules, the data view
   the agents may read (labels hidden), a cost meter and the trusted evaluator, which the agents never see.
 - **Orchestrator.** Ordinary deterministic code owns the run state, submits and monitors the GPU jobs, enforces budgets
   and caps, and calls the agents only to fill bounded slots. Every event is appended to a log from which the state is
   rebuilt, so each run can be traced, audited and replayed.
 - **Research loop (B).** One evaluated candidate per cycle: the strategist keeps rules and records, the researcher
-  proposes a method, the prechecker checks it against the data rules, the engineer writes the code and the reviewer
-  checks it. The job trains in a sandbox, the evaluator scores it, the auditor examines negative results and the
+  proposes a method, the prechecker checks it against the data rules, the developer writes the code (the `engineer` role in the
+  code) and the reviewer checks it. The job trains in a sandbox, the evaluator scores it, the auditor examines negative results and the
   analyst writes an experiment card.
 - **Tuning loop (A).** The tuner tunes each new leading candidate in a few trials.
 - **Management loop (C).** The manager decides what to try next, when to move to the next stage of the search and
@@ -53,7 +53,25 @@ three tasks:
 |---|---|---|---|
 | one-shot water-seepage segmentation in tunnel inspection images | val mIoU (%) | 88.5-90.4 | 84.67 |
 | ground-penetrating radar (GPR) forward surrogate | test SSIM | 0.950 | 0.906 |
-| physics-informed neural network (PINN) for a tunnel lining on non-linear soil springs | median error, relative to the baseline | 1/40 to 1/20 | 1 |
+| physics-informed neural network (PINN) for a tunnel lining on non-linear soil springs | median error, relative to the baseline | 1/42 to 1/20 | 1 |
+
+### Search trees
+
+Each figure traces one run of the paper from the seed program to the final method. Every box is an evaluated
+candidate under the candidate it built on, the background marks the stage in which it was proposed, and dashed links
+show compositions of several candidates. The orange path leads to the final method. Each PNG has a PDF beside it for
+zooming.
+
+| task | manager | run 1 | run 2 | run 3 |
+|---|---|---|---|---|
+| seepage segmentation | proposed | [tree](resources/search_trees/seepage_proposed_run1.png) | [tree](resources/search_trees/seepage_proposed_run2.png) | [tree](resources/search_trees/seepage_proposed_run3.png) |
+| seepage segmentation | plain LLM | [tree](resources/search_trees/seepage_plain_run1.png) | [tree](resources/search_trees/seepage_plain_run2.png) | [tree](resources/search_trees/seepage_plain_run3.png) |
+| GPR forward surrogate | proposed | [tree](resources/search_trees/gpr_surrogate.png) | | |
+| tunnel-lining PINN | proposed | [tree](resources/search_trees/pinn_tunnel_lining.png) | | |
+
+<p align="center">
+  <img src="./resources/search_trees/seepage_proposed_run1.png" alt="Search tree, seepage segmentation, proposed manager, run 1" width="100%">
+</p>
 
 ## Versions
 

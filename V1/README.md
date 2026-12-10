@@ -1,7 +1,7 @@
 # AgentTeams4Eng, version V1
 
-Version V1 of the framework: the frozen version used for every run reported in the paper "Automating Computational
-Engineering Research with AI Agent Teams". All commands below run inside this folder; relative paths in the run
+Version V1 of the framework: the frozen version used for every run reported in the paper "Management-Driven AI Agent
+Teams for Accelerating Computational Engineering Research". All commands below run inside this folder; relative paths in the run
 configs and task packages are resolved against it.
 
 ## Folder structure
