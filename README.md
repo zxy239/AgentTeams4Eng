@@ -102,7 +102,7 @@ Each version folder has its own README with the requirements and the commands to
 
 ## Citation
 
-The paper is under review. Citation details will be added when it is published.
+The paper is under review. Citation details will be added when it is published. Here is the preprint version from AriXv: https://arxiv.org/abs/2612.18238
 
 ## License
 
